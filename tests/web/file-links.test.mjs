@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { fileLink } from '../../viewer/src/corpus/render/links.ts'
+import { fileLink } from '../../viewer/src/shared/file-links.ts'
 
 test('readable files open tabs, JSON stays raw, and binary files download without tabs', t => {
   class Anchor extends EventTarget {}

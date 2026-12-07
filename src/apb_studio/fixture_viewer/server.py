@@ -1,9 +1,8 @@
 """A local static server for the viewer and the fixture store.
 
-The viewer cannot be opened from ``file://``: browsers refuse ``fetch`` of local
-files. This answers ``GET`` and ``HEAD`` from two directories and nothing else.
-The routing is :mod:`apb_studio.fixture_viewer.routes`, which is pure; this module
-is the socket.
+The viewer cannot be opened from ``file://`` because browsers refuse ``fetch`` of local
+files. This server answers ``GET`` and ``HEAD`` for the viewer, fixture store, and acquisition
+configuration. :mod:`apb_studio.fixture_viewer.routes` resolves the requested files.
 """
 
 from __future__ import annotations

@@ -5,7 +5,7 @@ import { formatBytes } from '../model.js'
 import { artifactStorePath } from '../representation.js'
 import { fileUrl, sourceUrl } from '../lib/fetch.js'
 import { columnTitle, node } from './dom.js'
-import { fileLink } from './links.js'
+import { fileLink } from '../../shared/file-links.js'
 
 const SUPPORTING_ROLES = new Set(['representation', 'tool_timings'])
 const SOURCE_FIELDS: Record<string, string> = {

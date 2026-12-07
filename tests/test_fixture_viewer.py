@@ -95,6 +95,51 @@ def test_identity_route_names_the_exact_store_and_viewer(tmp_path: Path) -> None
     assert response.body != routes.viewer_identity(web, Store(other_root))
 
 
+def test_fixture_configuration_opens_the_packaged_acquisition_tomls(tmp_path: Path) -> None:
+    web, store = _web_root(tmp_path), _store(tmp_path)
+
+    proteobench = routes.resolve("/config/proteobench.toml", web, store)
+    zenodo = routes.resolve("/config/zenodo.toml", web, store)
+
+    assert proteobench.status == 200 and b"[[modules]]" in _body(proteobench)
+    assert zenodo.status == 200 and b"[[records]]" in _body(zenodo)
+    assert dict(zenodo.headers)["Content-Type"] == "text/plain; charset=utf-8"
+
+
+def test_fixture_configuration_lists_corpus_csvs_beside_the_selected_store(tmp_path: Path) -> None:
+    web, store = _web_root(tmp_path), _store(tmp_path)
+    corpuses = tmp_path / "corpuses"
+    corpuses.mkdir()
+    (corpuses / "routine.csv").write_text("dataset,note\nRepo/a,example\n", encoding="utf-8")
+    (corpuses / "notes.txt").write_text("notes", encoding="utf-8")
+    outside = tmp_path / "outside.csv"
+    outside.write_text("outside", encoding="utf-8")
+    (corpuses / "outside.csv").symlink_to(outside)
+
+    listing = routes.resolve("/config/corpuses/", web, store)
+    routine = routes.resolve("/config/corpuses/routine.csv", web, store)
+
+    assert b'href="/config/corpuses/routine.csv"' in _body(listing)
+    assert b"notes.txt" not in _body(listing)
+    assert b"outside.csv" not in _body(listing)
+    assert routine.status == 200 and _body(routine) == b"dataset,note\nRepo/a,example\n"
+    assert routes.resolve("/config/corpuses/notes.txt", web, store).status == 404
+    assert routes.resolve("/config/corpuses/outside.csv", web, store).status == 404
+
+
+def test_fixture_configuration_refuses_unknown_files_and_unsafe_corpus_names(
+    tmp_path: Path,
+) -> None:
+    web, store = _web_root(tmp_path), _store(tmp_path)
+    corpuses = tmp_path / "corpuses"
+    corpuses.mkdir()
+    (corpuses / "all.csv").write_text("dataset,note\n", encoding="utf-8")
+
+    assert routes.resolve("/config/other/file.csv", web, store).status == 404
+    refused = routes.resolve("/config/corpuses/", web, store)
+    assert refused.status == 400 and b"path-safe" in _body(refused)
+
+
 @pytest.mark.parametrize(
     ("name", "content_type"),
     [

@@ -1,28 +1,44 @@
 import './app.css'
 import { fetchCsv, fetchJson, fetchText } from './lib/fetch.js'
-import { joinSubmissions, parseStoreIndex, parseSubmissionJson, parseSummary, storageRows, summaryPath } from './lib/store.js'
+import { joinSubmissions, parseStoreIndex, parseSubmissionJson, parseSummary, storageRows, summaryPath, zenodoDatasets } from './lib/store.js'
 import { catalogView } from './panels/catalog.js'
 import { detailViews } from './panels/detail.js'
-import { DEFAULT_GROUP, GROUPS, overviewViews } from './panels/overview.js'
+import { filesView } from './panels/files.js'
+import { countRows, DEFAULT_GROUP, GROUPS, overviewViews } from './panels/overview.js'
 import { resourcesView } from './panels/resources.js'
 import { storageView } from './panels/storage.js'
+import { zenodoView } from './panels/zenodo.js'
 import { mountView } from './render/index.js'
 import type { FixtureApp } from './shell/fixture-app.js'
 import './shell/fixture-app.js'
-import type { CsvRow, MountedView, StoreIndex, Submission, SubmissionSummary, TableEvents, View } from './types.js'
+import type { CountRow, CsvRow, MountedView, StoreIndex, Submission, SubmissionSummary, TableEvents, View } from './types.js'
 
 // Read the catalogue and persisted acquisition evidence once on load. Regrouping
 // uses the loaded rows; a reload sees newly acquired fixtures.
 const DATA_ROOT = 'data'
 const FETCH_WIDTH = 12
 
+function dataPath (...parts: string[]): string {
+  const path = parts.join('/').split('/').map(encodeURIComponent).join('/')
+  return `${DATA_ROOT}/${path}`
+}
+
 function dataUrl (...parts: string[]): string {
-  return new URL([DATA_ROOT, ...parts].join('/'), document.baseURI).href
+  return new URL(dataPath(...parts), document.baseURI).href
+}
+
+function navigationUrl (path: string): string {
+  const base = import.meta.env.DEV ? 'http://127.0.0.1:8765/' : document.baseURI
+  return new URL(path, base).href
+}
+
+function fileUrl (path: string): string {
+  return navigationUrl(`${dataPath(path)}?view=1`)
 }
 
 const mounted = new Map<HTMLElement, MountedView[]>()
 const generations = new WeakMap<HTMLElement, number>()
-let submissions: Submission[] = []
+let overviewRows: CountRow[] = []
 let detailGeneration = 0
 
 async function show (host: HTMLElement, views: View[]): Promise<void> {
@@ -85,7 +101,7 @@ async function refresh (app: FixtureApp, index: StoreIndex | null): Promise<void
   const pattern = index?.submissionSummary ?? ''
   if (index && !pattern) app.error = 'index.json names no submissionSummary pattern: rewrite it with a writing command'
   const summaries = await fetchSummaries(catalog, pattern)
-  submissions = joinSubmissions(catalog, downloads, summaries)
+  const submissions = joinSubmissions(catalog, downloads, summaries)
   // Resolve clicks against the rows we supplied, rather than trusting untyped
   // third-party table data to satisfy the submission contract.
   const byHash = new Map(submissions.map((row) => [row.intermediate_hash, row]))
@@ -98,13 +114,18 @@ async function refresh (app: FixtureApp, index: StoreIndex | null): Promise<void
     }
   }
   const downloaded = [...summaries.values()]
+  const zenodo = zenodoDatasets(downloads)
+  const zenodoOnDisk = zenodo.filter(row => row.status === 'ok').length
+  overviewRows = countRows(submissions, zenodo)
   await Promise.all([
     show(app.hostFor('catalog'), [catalogView(submissions, events)]),
-    show(app.hostFor('overview'), overviewViews(submissions, app.group)),
+    show(app.hostFor('zenodo'), [zenodoView(zenodo, fileUrl)]),
+    show(app.hostFor('overview'), overviewViews(overviewRows, app.group)),
+    show(app.hostFor('files'), [filesView(index, path => navigationUrl(`config/${path}`), fileUrl)]),
     show(app.hostFor('resources'), [resourcesView(resources)]),
-    show(app.hostFor('storage'), [storageView(storageRows(index, downloaded))])
+    show(app.hostFor('storage'), [storageView(storageRows(index, downloaded, zenodoOnDisk))])
   ])
-  app.status = `${submissions.length} submissions catalogued · ${downloaded.length} on disk`
+  app.status = `ProteoBench: ${downloaded.length}/${submissions.length} on disk · Zenodo: ${zenodoOnDisk}/${zenodo.length} on disk`
 }
 
 async function main (): Promise<void> {
@@ -114,7 +135,7 @@ async function main (): Promise<void> {
   app.group = DEFAULT_GROUP
   await app.updateComplete
   app.addEventListener('group-change', (event) => {
-    void show(app.hostFor('overview'), overviewViews(submissions, event.detail.group)).catch((error: unknown) => { app.error = String(error) })
+    void show(app.hostFor('overview'), overviewViews(overviewRows, event.detail.group)).catch((error: unknown) => { app.error = String(error) })
   })
   app.addEventListener('tab-change', async () => {
     await app.updateComplete

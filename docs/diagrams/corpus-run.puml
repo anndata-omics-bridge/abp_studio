@@ -1,0 +1,37 @@
+@startuml corpus-run
+hide footbox
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam sequence {
+  ArrowColor #37516B
+  ParticipantBackgroundColor #EEF5FB
+  ParticipantBorderColor #527797
+  GroupBorderColor #7990A5
+  LifeLineBorderColor #92A6B7
+  BoxBackgroundColor #F5F8FC
+}
+
+participant "corpus run" as CLI
+participant "Snakemake" as Scheduler
+participant "Workflow\nprocess" as Workflow
+participant "APB tools" as Tools
+database "Run directory" as Disk
+
+CLI -> CLI : Resolve corpus, fixtures and tools
+CLI -> Disk : Write manifest and snapshots
+CLI -> Scheduler : Schedule dataset jobs
+loop Each dataset job
+  alt Fixture is available
+    Scheduler -> Workflow : Run the workflow for this row
+    loop Each step until failure or completion
+      Workflow -> Tools : Execute the declared command
+      Workflow -> Disk : Write progress and log tails
+      Tools --> Workflow : Return exit status
+    end
+    Workflow -> Disk : Write final dataset report
+  else Known fixture is missing
+    Scheduler -> Disk : Write not_downloaded report
+  end
+end
+Scheduler -> Disk : Validate reports and write the index
+@enduml

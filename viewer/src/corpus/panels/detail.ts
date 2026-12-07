@@ -14,7 +14,7 @@ import {
   representationViews
 } from '../representation.js'
 import { columnTitle, jsonTree, node } from '../render/dom.js'
-import { fileLink } from '../render/links.js'
+import { fileLink } from '../../shared/file-links.js'
 import { renderAnnDataStructure } from '../render/anndata-structure.js'
 import { renderTabs } from '../render/tabs.js'
 import { renderWorkflowFiles } from '../render/workflow-files.js'

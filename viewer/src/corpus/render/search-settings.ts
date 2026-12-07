@@ -1,7 +1,7 @@
 import type { RecordedParameterFile, RunSearchSettings } from '../types.js'
 import { parameterRows, searchSettingsRows } from '../search-settings.js'
 import { dataTable, jsonTree, node } from './dom.js'
-import { fileLink } from './links.js'
+import { fileLink } from '../../shared/file-links.js'
 
 /** Settings recovered per software, as in the article's Figure S1, then the datasets left out. */
 export function renderSearchSettings (host: HTMLElement, summary: RunSearchSettings | null): void {

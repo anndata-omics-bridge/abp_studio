@@ -33,9 +33,10 @@ fixture-app {
 
 .masthead {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 16px;
+  gap: 4px 16px;
   padding: 12px 0 8px;
   border-bottom: 1px solid var(--line);
 }
@@ -56,6 +57,7 @@ fixture-app {
 
 .tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   margin: 12px 0;
 }
@@ -126,6 +128,19 @@ section.view pre {
 .tabulator .tabulator-header input {
   font-size: 12px;
   padding: 2px 4px;
+}
+
+.zenodo-files {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.zenodo-files a {
+  color: var(--accent);
 }
 
 .picker {

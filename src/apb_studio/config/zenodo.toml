@@ -72,6 +72,393 @@ parameters = "param_0..txt"
 archive = "proteobench_zenotof_diann_51d66907.zip"
 files = { "input_file.parquet" = "proteobench_zenotof_diann_51d66907/input_file.parquet", "param_0..txt" = "proteobench_zenotof_diann_51d66907/param_0..txt", "comment.txt" = "proteobench_zenotof_diann_51d66907/comment.txt", "result_performance.csv" = "proteobench_zenotof_diann_51d66907/result_performance.csv", "provenance.json" = "proteobench_zenotof_diann_51d66907/provenance.json" }
 
+# FragPipe TMT psm.tsv: the published prophosqua example archive (CC-BY-4.0), version 2, which
+# adds an FGCZ QC run to the Maculins et al. outputs. One zip holds the whole study under
+# PTM_example/, so members keep that layout, and each dataset fetches the 91 MB zip again.
+[[records]]
+name = "fragpipe_tmt"
+record_id = 15879865
+
+# Maculins total proteome, one psm.tsv per plex: FragPipe 22.0, channels after `Mapped Proteins`.
+[[records.datasets]]
+name = "maculins_p1"
+module = "MSV000085565"
+software_name = "FragPipe"
+software_version = "22.0"
+input = "psm.tsv"
+parameters = "fragpipe.workflow"
+archive = "PTM_experiment_FP_22_Maculins_and_QC.zip"
+files = { "psm.tsv" = "PTM_example/data_total/FP_22/p1/psm.tsv", "fragpipe.workflow" = "PTM_example/data_total/fragpipe.workflow", "p37688_db3_MusNShigella_20250219.fasta" = "PTM_example/data_total/FP_22/p37688_db3_MusNShigella_20250219.fasta" }
+
+[[records.datasets]]
+name = "maculins_p2"
+module = "MSV000085565"
+software_name = "FragPipe"
+software_version = "22.0"
+input = "psm.tsv"
+parameters = "fragpipe.workflow"
+archive = "PTM_experiment_FP_22_Maculins_and_QC.zip"
+files = { "psm.tsv" = "PTM_example/data_total/FP_22/p2/psm.tsv", "fragpipe.workflow" = "PTM_example/data_total/fragpipe.workflow", "p37688_db3_MusNShigella_20250219.fasta" = "PTM_example/data_total/FP_22/p37688_db3_MusNShigella_20250219.fasta" }
+
+# FGCZ TMTpro 18-plex QC run on Arabidopsis: FragPipe 19.0, channels after `Quan Usage`.
+[[records.datasets]]
+name = "qcmini"
+module = "fgcz_qc"
+software_name = "FragPipe"
+software_version = "19.0"
+input = "psm.tsv"
+parameters = "fragpipe.workflow"
+archive = "PTM_experiment_FP_22_Maculins_and_QC.zip"
+files = { "psm.tsv" = "PTM_example/qc_example_data/QCmini/psm.tsv", "fragpipe.workflow" = "PTM_example/qc_example_data/fragpipe.workflow", "fgcz_3702_UP000006548_AraUniprot_1spg_d_20231024.fasta" = "PTM_example/qc_example_data/fgcz_3702_UP000006548_AraUniprot_1spg_d_20231024.fasta" }
+
+# FragPipe TMT outputs from 17 PRIDE projects (CC0), one zip per deposit; one dataset per
+# psm.tsv, stored with its workflow and annotation under PRIDE names.
+# zenodo_staging/fragpipe_pride/ built the record and this block.
+[[records]]
+name = "fragpipe_pride"
+record_id = 24419700
+
+[[records.datasets]]
+name = "fragpipe-19.0_tmtpro16-chemoproteomics_pride-PXD085647"
+module = "PXD085647"
+software_name = "FragPipe"
+software_version = "19.0"
+input = "P2416_psm.tsv"
+parameters = "P2416_fragpipe.workflow"
+archive = "fragpipe-19.0_tmtpro16-chemoproteomics_pride-PXD085647.zip"
+files = { "P2416_psm.tsv" = "fragpipe-19.0_tmtpro16-chemoproteomics_pride-PXD085647/P2416_psm.tsv", "P2416_fragpipe.workflow" = "fragpipe-19.0_tmtpro16-chemoproteomics_pride-PXD085647/P2416_fragpipe.workflow", "P2416_annotation.txt" = "fragpipe-19.0_tmtpro16-chemoproteomics_pride-PXD085647/P2416_annotation.txt", "P2416_combined_annotation.tsv" = "fragpipe-19.0_tmtpro16-chemoproteomics_pride-PXD085647/P2416_combined_annotation.tsv" }
+
+[[records.datasets]]
+name = "fragpipe-20.0_tmt10-tpp-nterm_pride-PXD057760_WPA"
+module = "PXD057760"
+software_name = "FragPipe"
+software_version = "20.0"
+input = "psm_WPA.tsv"
+parameters = "fragpipe_WP.workflow"
+archive = "fragpipe-20.0_tmt10-tpp-nterm_pride-PXD057760.zip"
+files = { "psm_WPA.tsv" = "fragpipe-20.0_tmt10-tpp-nterm_pride-PXD057760/psm_WPA.tsv", "fragpipe_WP.workflow" = "fragpipe-20.0_tmt10-tpp-nterm_pride-PXD057760/fragpipe_WP.workflow", "experiment_annotation_WPA.tsv" = "fragpipe-20.0_tmt10-tpp-nterm_pride-PXD057760/experiment_annotation_WPA.tsv" }
+
+[[records.datasets]]
+name = "fragpipe-20.0_tmt10-tpp-nterm_pride-PXD057760_WPB"
+module = "PXD057760"
+software_name = "FragPipe"
+software_version = "20.0"
+input = "psm_WPB.tsv"
+parameters = "fragpipe_WP.workflow"
+archive = "fragpipe-20.0_tmt10-tpp-nterm_pride-PXD057760.zip"
+files = { "psm_WPB.tsv" = "fragpipe-20.0_tmt10-tpp-nterm_pride-PXD057760/psm_WPB.tsv", "fragpipe_WP.workflow" = "fragpipe-20.0_tmt10-tpp-nterm_pride-PXD057760/fragpipe_WP.workflow", "experiment_annotation_WPB.tsv" = "fragpipe-20.0_tmt10-tpp-nterm_pride-PXD057760/experiment_annotation_WPB.tsv" }
+
+[[records.datasets]]
+name = "fragpipe-20.0_tmt10-tpp-nterm_pride-PXD057760_NtermA"
+module = "PXD057760"
+software_name = "FragPipe"
+software_version = "20.0"
+input = "psm_NtermA.tsv"
+parameters = "fragpipe_Nterm.workflow"
+archive = "fragpipe-20.0_tmt10-tpp-nterm_pride-PXD057760.zip"
+files = { "psm_NtermA.tsv" = "fragpipe-20.0_tmt10-tpp-nterm_pride-PXD057760/psm_NtermA.tsv", "fragpipe_Nterm.workflow" = "fragpipe-20.0_tmt10-tpp-nterm_pride-PXD057760/fragpipe_Nterm.workflow", "experiment_annotation_Nterm.tsv" = "fragpipe-20.0_tmt10-tpp-nterm_pride-PXD057760/experiment_annotation_Nterm.tsv" }
+
+[[records.datasets]]
+name = "fragpipe-20.0_tmt10-tpp-nterm_pride-PXD057760_NtermB"
+module = "PXD057760"
+software_name = "FragPipe"
+software_version = "20.0"
+input = "psm_NtermB.tsv"
+parameters = "fragpipe_Nterm.workflow"
+archive = "fragpipe-20.0_tmt10-tpp-nterm_pride-PXD057760.zip"
+files = { "psm_NtermB.tsv" = "fragpipe-20.0_tmt10-tpp-nterm_pride-PXD057760/psm_NtermB.tsv", "fragpipe_Nterm.workflow" = "fragpipe-20.0_tmt10-tpp-nterm_pride-PXD057760/fragpipe_Nterm.workflow", "experiment_annotation_Nterm.tsv" = "fragpipe-20.0_tmt10-tpp-nterm_pride-PXD057760/experiment_annotation_Nterm.tsv" }
+
+[[records.datasets]]
+name = "fragpipe-21.0_tmtpro16-proteome_pride-PXD080009"
+module = "PXD080009"
+software_name = "FragPipe"
+software_version = "21.0"
+input = "psm.tsv"
+archive = "fragpipe-21.0_tmtpro16-proteome_pride-PXD080009.zip"
+files = { "psm.tsv" = "fragpipe-21.0_tmtpro16-proteome_pride-PXD080009/psm.tsv" }
+
+[[records.datasets]]
+name = "fragpipe-21.1_tmtpro16-nterm_pride-PXD051470"
+module = "PXD051470"
+software_name = "FragPipe"
+software_version = "21.1"
+input = "psm.tsv"
+parameters = "fragpipe.workflow"
+archive = "fragpipe-21.1_tmtpro16-nterm_pride-PXD051470.zip"
+files = { "psm.tsv" = "fragpipe-21.1_tmtpro16-nterm_pride-PXD051470/psm.tsv", "fragpipe.workflow" = "fragpipe-21.1_tmtpro16-nterm_pride-PXD051470/fragpipe.workflow", "experiment_annotation.tsv" = "fragpipe-21.1_tmtpro16-nterm_pride-PXD051470/experiment_annotation.tsv", "MSstatsTMT_annotation.csv" = "fragpipe-21.1_tmtpro16-nterm_pride-PXD051470/MSstatsTMT_annotation.csv", "sdrf.tsv" = "fragpipe-21.1_tmtpro16-nterm_pride-PXD051470/sdrf.tsv" }
+
+[[records.datasets]]
+name = "fragpipe-21.1_tmtpro16-proximity_pride-PXD066159-P3190"
+module = "PXD066159"
+software_name = "FragPipe"
+software_version = "21.1"
+input = "P3190_fractionated_psm.tsv"
+parameters = "P3190_FragPipe_workflow.workflow"
+archive = "fragpipe-21.1_tmtpro16-proximity_pride-PXD066159-P3190.zip"
+files = { "P3190_fractionated_psm.tsv" = "fragpipe-21.1_tmtpro16-proximity_pride-PXD066159-P3190/P3190_fractionated_psm.tsv", "P3190_FragPipe_workflow.workflow" = "fragpipe-21.1_tmtpro16-proximity_pride-PXD066159-P3190/P3190_FragPipe_workflow.workflow", "P3190_annotation.txt" = "fragpipe-21.1_tmtpro16-proximity_pride-PXD066159-P3190/P3190_annotation.txt" }
+
+[[records.datasets]]
+name = "fragpipe-21.1_tmt10-proximity_pride-PXD066159-P3754"
+module = "PXD066159"
+software_name = "FragPipe"
+software_version = "21.1"
+input = "P3754_psm.tsv"
+parameters = "P3754_FragPipe_workflow.workflow"
+archive = "fragpipe-21.1_tmt10-proximity_pride-PXD066159-P3754.zip"
+files = { "P3754_psm.tsv" = "fragpipe-21.1_tmt10-proximity_pride-PXD066159-P3754/P3754_psm.tsv", "P3754_FragPipe_workflow.workflow" = "fragpipe-21.1_tmt10-proximity_pride-PXD066159-P3754/P3754_FragPipe_workflow.workflow", "P3754_annotation.txt" = "fragpipe-21.1_tmt10-proximity_pride-PXD066159-P3754/P3754_annotation.txt" }
+
+[[records.datasets]]
+name = "fragpipe-21.1_tmtpro16-proximity_pride-PXD072359_HAtag_Set1"
+module = "PXD072359"
+software_name = "FragPipe"
+software_version = "21.1"
+input = "HAtag_Set1_psm.tsv"
+parameters = "HAtag_FragPipe_workflow.workflow"
+archive = "fragpipe-21.1_tmtpro16-proximity_pride-PXD072359.zip"
+files = { "HAtag_Set1_psm.tsv" = "fragpipe-21.1_tmtpro16-proximity_pride-PXD072359/HAtag_Set1_psm.tsv", "HAtag_FragPipe_workflow.workflow" = "fragpipe-21.1_tmtpro16-proximity_pride-PXD072359/HAtag_FragPipe_workflow.workflow", "HAtag_annotation.txt" = "fragpipe-21.1_tmtpro16-proximity_pride-PXD072359/HAtag_annotation.txt" }
+
+[[records.datasets]]
+name = "fragpipe-21.1_tmtpro16-proximity_pride-PXD072359_HAtag_Set2"
+module = "PXD072359"
+software_name = "FragPipe"
+software_version = "21.1"
+input = "HAtag_Set2_psm.tsv"
+parameters = "HAtag_FragPipe_workflow.workflow"
+archive = "fragpipe-21.1_tmtpro16-proximity_pride-PXD072359.zip"
+files = { "HAtag_Set2_psm.tsv" = "fragpipe-21.1_tmtpro16-proximity_pride-PXD072359/HAtag_Set2_psm.tsv", "HAtag_FragPipe_workflow.workflow" = "fragpipe-21.1_tmtpro16-proximity_pride-PXD072359/HAtag_FragPipe_workflow.workflow", "HAtag_annotation.txt" = "fragpipe-21.1_tmtpro16-proximity_pride-PXD072359/HAtag_annotation.txt" }
+
+[[records.datasets]]
+name = "fragpipe-21.1_tmtpro16-proximity_pride-PXD072359_Myctag_Set1"
+module = "PXD072359"
+software_name = "FragPipe"
+software_version = "21.1"
+input = "Myctag_Set1_psm.tsv"
+parameters = "Myctag_FragPipe_workflow.workflow"
+archive = "fragpipe-21.1_tmtpro16-proximity_pride-PXD072359.zip"
+files = { "Myctag_Set1_psm.tsv" = "fragpipe-21.1_tmtpro16-proximity_pride-PXD072359/Myctag_Set1_psm.tsv", "Myctag_FragPipe_workflow.workflow" = "fragpipe-21.1_tmtpro16-proximity_pride-PXD072359/Myctag_FragPipe_workflow.workflow", "Myctag_annotation.txt" = "fragpipe-21.1_tmtpro16-proximity_pride-PXD072359/Myctag_annotation.txt" }
+
+[[records.datasets]]
+name = "fragpipe-21.1_tmtpro16-proximity_pride-PXD072359_Myctag_Set2"
+module = "PXD072359"
+software_name = "FragPipe"
+software_version = "21.1"
+input = "Myctag_Set2_psm.tsv"
+parameters = "Myctag_FragPipe_workflow.workflow"
+archive = "fragpipe-21.1_tmtpro16-proximity_pride-PXD072359.zip"
+files = { "Myctag_Set2_psm.tsv" = "fragpipe-21.1_tmtpro16-proximity_pride-PXD072359/Myctag_Set2_psm.tsv", "Myctag_FragPipe_workflow.workflow" = "fragpipe-21.1_tmtpro16-proximity_pride-PXD072359/Myctag_FragPipe_workflow.workflow", "Myctag_annotation.txt" = "fragpipe-21.1_tmtpro16-proximity_pride-PXD072359/Myctag_annotation.txt" }
+
+[[records.datasets]]
+name = "fragpipe-22.0_tmt6-proteome_pride-PXD066092_TET1KO"
+module = "PXD066092"
+software_name = "FragPipe"
+software_version = "22.0"
+input = "Global_H441_TET1KO_Fragpipe_psm.tsv"
+archive = "fragpipe-22.0_tmt6-proteome_pride-PXD066092.zip"
+files = { "Global_H441_TET1KO_Fragpipe_psm.tsv" = "fragpipe-22.0_tmt6-proteome_pride-PXD066092/Global_H441_TET1KO_Fragpipe_psm.tsv" }
+
+[[records.datasets]]
+name = "fragpipe-22.0_tmt6-proteome_pride-PXD066092_TET1OE"
+module = "PXD066092"
+software_name = "FragPipe"
+software_version = "22.0"
+input = "Global_H441_TET1OE_Fragpipe_psm.tsv"
+archive = "fragpipe-22.0_tmt6-proteome_pride-PXD066092.zip"
+files = { "Global_H441_TET1OE_Fragpipe_psm.tsv" = "fragpipe-22.0_tmt6-proteome_pride-PXD066092/Global_H441_TET1OE_Fragpipe_psm.tsv" }
+
+[[records.datasets]]
+name = "fragpipe-22.0_tmt10-proteome_pride-PXD086067"
+module = "PXD086067"
+software_name = "FragPipe"
+software_version = "22.0"
+input = "psm.tsv"
+parameters = "fragpipe.workflow"
+archive = "fragpipe-22.0_tmt10-proteome_pride-PXD086067.zip"
+files = { "psm.tsv" = "fragpipe-22.0_tmt10-proteome_pride-PXD086067/psm.tsv", "fragpipe.workflow" = "fragpipe-22.0_tmt10-proteome_pride-PXD086067/fragpipe.workflow" }
+
+[[records.datasets]]
+name = "fragpipe-22.1-build02_tmt6-proximity_pride-PXD066159-P3872"
+module = "PXD066159"
+software_name = "FragPipe"
+software_version = "22.1-build02"
+input = "P3872_exp1_fractionated_psm.tsv"
+parameters = "P3872_FragPipe_workflow.workflow"
+archive = "fragpipe-22.1-build02_tmt6-proximity_pride-PXD066159-P3872.zip"
+files = { "P3872_exp1_fractionated_psm.tsv" = "fragpipe-22.1-build02_tmt6-proximity_pride-PXD066159-P3872/P3872_exp1_fractionated_psm.tsv", "P3872_FragPipe_workflow.workflow" = "fragpipe-22.1-build02_tmt6-proximity_pride-PXD066159-P3872/P3872_FragPipe_workflow.workflow", "P3872_annotation.txt" = "fragpipe-22.1-build02_tmt6-proximity_pride-PXD066159-P3872/P3872_annotation.txt" }
+
+[[records.datasets]]
+name = "fragpipe-22.1-build02_tmtpro16-proteome_pride-PXD073713_Set1"
+module = "PXD073713"
+software_name = "FragPipe"
+software_version = "22.1-build02"
+input = "Set1_psm.tsv"
+parameters = "Set1_FragPipe_workflow.workflow"
+archive = "fragpipe-22.1-build02_tmtpro16-proteome_pride-PXD073713.zip"
+files = { "Set1_psm.tsv" = "fragpipe-22.1-build02_tmtpro16-proteome_pride-PXD073713/Set1_psm.tsv", "Set1_FragPipe_workflow.workflow" = "fragpipe-22.1-build02_tmtpro16-proteome_pride-PXD073713/Set1_FragPipe_workflow.workflow", "Set1_annotation.txt" = "fragpipe-22.1-build02_tmtpro16-proteome_pride-PXD073713/Set1_annotation.txt" }
+
+[[records.datasets]]
+name = "fragpipe-22.1-build02_tmtpro16-proteome_pride-PXD073713_Set2"
+module = "PXD073713"
+software_name = "FragPipe"
+software_version = "22.1-build02"
+input = "Set2_psm.tsv"
+parameters = "Set2_FragPipe_workflow.workflow"
+archive = "fragpipe-22.1-build02_tmtpro16-proteome_pride-PXD073713.zip"
+files = { "Set2_psm.tsv" = "fragpipe-22.1-build02_tmtpro16-proteome_pride-PXD073713/Set2_psm.tsv", "Set2_FragPipe_workflow.workflow" = "fragpipe-22.1-build02_tmtpro16-proteome_pride-PXD073713/Set2_FragPipe_workflow.workflow", "Set2_annotation.txt" = "fragpipe-22.1-build02_tmtpro16-proteome_pride-PXD073713/Set2_annotation.txt" }
+
+[[records.datasets]]
+name = "fragpipe-23.0_tmtpro16-phospho_pride-PXD068522_pST"
+module = "PXD068522"
+software_name = "FragPipe"
+software_version = "23.0"
+input = "pST_psm.tsv"
+archive = "fragpipe-23.0_tmtpro16-phospho_pride-PXD068522.zip"
+files = { "pST_psm.tsv" = "fragpipe-23.0_tmtpro16-phospho_pride-PXD068522/pST_psm.tsv", "pST_msstats.csv" = "fragpipe-23.0_tmtpro16-phospho_pride-PXD068522/pST_msstats.csv" }
+
+[[records.datasets]]
+name = "fragpipe-23.0_tmtpro16-phospho_pride-PXD068522_pY"
+module = "PXD068522"
+software_name = "FragPipe"
+software_version = "23.0"
+input = "pY_psm.tsv"
+archive = "fragpipe-23.0_tmtpro16-phospho_pride-PXD068522.zip"
+files = { "pY_psm.tsv" = "fragpipe-23.0_tmtpro16-phospho_pride-PXD068522/pY_psm.tsv", "pY_msstats.csv" = "fragpipe-23.0_tmtpro16-phospho_pride-PXD068522/pY_msstats.csv" }
+
+[[records.datasets]]
+name = "fragpipe-23.0_tmt10-proteome_pride-PXD073367"
+module = "PXD073367"
+software_name = "FragPipe"
+software_version = "23.0"
+input = "psm.tsv"
+archive = "fragpipe-23.0_tmt10-proteome_pride-PXD073367.zip"
+files = { "psm.tsv" = "fragpipe-23.0_tmt10-proteome_pride-PXD073367/psm.tsv" }
+
+[[records.datasets]]
+name = "fragpipe-23.0_tmtpro16-psilac_pride-PXD073468_LH"
+module = "PXD073468"
+software_name = "FragPipe"
+software_version = "23.0"
+input = "FP_LHpsm.tsv"
+archive = "fragpipe-23.0_tmtpro16-psilac_pride-PXD073468.zip"
+files = { "FP_LHpsm.tsv" = "fragpipe-23.0_tmtpro16-psilac_pride-PXD073468/FP_LHpsm.tsv", "PXD073468_community_annotated.sdrf.tsv" = "fragpipe-23.0_tmtpro16-psilac_pride-PXD073468/PXD073468_community_annotated.sdrf.tsv" }
+
+[[records.datasets]]
+name = "fragpipe-23.0_tmtpro16-psilac_pride-PXD073468_LHM"
+module = "PXD073468"
+software_name = "FragPipe"
+software_version = "23.0"
+input = "FP_LHMpsm.tsv"
+archive = "fragpipe-23.0_tmtpro16-psilac_pride-PXD073468.zip"
+files = { "FP_LHMpsm.tsv" = "fragpipe-23.0_tmtpro16-psilac_pride-PXD073468/FP_LHMpsm.tsv", "PXD073468_community_annotated.sdrf.tsv" = "fragpipe-23.0_tmtpro16-psilac_pride-PXD073468/PXD073468_community_annotated.sdrf.tsv" }
+
+[[records.datasets]]
+name = "fragpipe-23.0_tmtpro16-interactome_pride-PXD076034"
+module = "PXD076034"
+software_name = "FragPipe"
+software_version = "23.0"
+input = "fractionated_newDB_psm.tsv"
+parameters = "FragPipe_workflow.workflow"
+archive = "fragpipe-23.0_tmtpro16-interactome_pride-PXD076034.zip"
+files = { "fractionated_newDB_psm.tsv" = "fragpipe-23.0_tmtpro16-interactome_pride-PXD076034/fractionated_newDB_psm.tsv", "FragPipe_workflow.workflow" = "fragpipe-23.0_tmtpro16-interactome_pride-PXD076034/FragPipe_workflow.workflow", "annotation.txt" = "fragpipe-23.0_tmtpro16-interactome_pride-PXD076034/annotation.txt", "PXD076034_community_annotated.sdrf.tsv" = "fragpipe-23.0_tmtpro16-interactome_pride-PXD076034/PXD076034_community_annotated.sdrf.tsv" }
+
+[[records.datasets]]
+name = "fragpipe-24.0_tmt6-oglcnac_pride-PXD073249"
+module = "PXD073249"
+software_name = "FragPipe"
+software_version = "24.0"
+input = "psm.tsv"
+archive = "fragpipe-24.0_tmt6-oglcnac_pride-PXD073249.zip"
+files = { "psm.tsv" = "fragpipe-24.0_tmt6-oglcnac_pride-PXD073249/psm.tsv" }
+
+[[records.datasets]]
+name = "fragpipe-24.0_tmtpro16-proteome_pride-PXD083454"
+module = "PXD083454"
+software_name = "FragPipe"
+software_version = "24.0"
+input = "P4643_fractionated_psm.tsv"
+parameters = "FragPipe_workflow.workflow"
+archive = "fragpipe-24.0_tmtpro16-proteome_pride-PXD083454.zip"
+files = { "P4643_fractionated_psm.tsv" = "fragpipe-24.0_tmtpro16-proteome_pride-PXD083454/P4643_fractionated_psm.tsv", "FragPipe_workflow.workflow" = "fragpipe-24.0_tmtpro16-proteome_pride-PXD083454/FragPipe_workflow.workflow", "annotation.txt" = "fragpipe-24.0_tmtpro16-proteome_pride-PXD083454/annotation.txt" }
+
+[[records.datasets]]
+name = "fragpipe-unknown_tmt6-apms_pride-PXD028110_GQ_VII_Exp11"
+module = "PXD028110"
+software_name = "FragPipe"
+input = "psm_GQ_VII_Exp11.tsv"
+archive = "fragpipe-unknown_tmt6-apms_pride-PXD028110.zip"
+files = { "psm_GQ_VII_Exp11.tsv" = "fragpipe-unknown_tmt6-apms_pride-PXD028110/psm_GQ_VII_Exp11.tsv" }
+
+[[records.datasets]]
+name = "fragpipe-unknown_tmt6-apms_pride-PXD028110_GQ_VII_Exp27"
+module = "PXD028110"
+software_name = "FragPipe"
+input = "psm_GQ_VII_Exp27.tsv"
+archive = "fragpipe-unknown_tmt6-apms_pride-PXD028110.zip"
+files = { "psm_GQ_VII_Exp27.tsv" = "fragpipe-unknown_tmt6-apms_pride-PXD028110/psm_GQ_VII_Exp27.tsv" }
+
+[[records.datasets]]
+name = "fragpipe-unknown_tmt6-apms_pride-PXD028110_GQ_VII_Exp28"
+module = "PXD028110"
+software_name = "FragPipe"
+input = "psm_GQ_VII_Exp28.tsv"
+archive = "fragpipe-unknown_tmt6-apms_pride-PXD028110.zip"
+files = { "psm_GQ_VII_Exp28.tsv" = "fragpipe-unknown_tmt6-apms_pride-PXD028110/psm_GQ_VII_Exp28.tsv" }
+
+[[records.datasets]]
+name = "fragpipe-unknown_tmt6-apms_pride-PXD028110_GQ_VII_Exp33"
+module = "PXD028110"
+software_name = "FragPipe"
+input = "psm_GQ_VII_Exp33.tsv"
+archive = "fragpipe-unknown_tmt6-apms_pride-PXD028110.zip"
+files = { "psm_GQ_VII_Exp33.tsv" = "fragpipe-unknown_tmt6-apms_pride-PXD028110/psm_GQ_VII_Exp33.tsv" }
+
+[[records.datasets]]
+name = "fragpipe-unknown_tmt6-apms_pride-PXD028110_GQ_VII_Exp34"
+module = "PXD028110"
+software_name = "FragPipe"
+input = "psm_GQ_VII_Exp34.tsv"
+archive = "fragpipe-unknown_tmt6-apms_pride-PXD028110.zip"
+files = { "psm_GQ_VII_Exp34.tsv" = "fragpipe-unknown_tmt6-apms_pride-PXD028110/psm_GQ_VII_Exp34.tsv" }
+
+[[records.datasets]]
+name = "fragpipe-unknown_tmt6-apms_pride-PXD028110_GQ_VII_Exp36"
+module = "PXD028110"
+software_name = "FragPipe"
+input = "psm_GQ_VII_Exp36.tsv"
+archive = "fragpipe-unknown_tmt6-apms_pride-PXD028110.zip"
+files = { "psm_GQ_VII_Exp36.tsv" = "fragpipe-unknown_tmt6-apms_pride-PXD028110/psm_GQ_VII_Exp36.tsv" }
+
+[[records.datasets]]
+name = "fragpipe-unknown_tmt6-apms_pride-PXD028110_GQ_VII_Exp39"
+module = "PXD028110"
+software_name = "FragPipe"
+input = "psm_GQ_VII_Exp39.tsv"
+archive = "fragpipe-unknown_tmt6-apms_pride-PXD028110.zip"
+files = { "psm_GQ_VII_Exp39.tsv" = "fragpipe-unknown_tmt6-apms_pride-PXD028110/psm_GQ_VII_Exp39.tsv" }
+
+[[records.datasets]]
+name = "fragpipe-unknown_tmt6-apms_pride-PXD028110_GQ_VIII_Exp9"
+module = "PXD028110"
+software_name = "FragPipe"
+input = "psm_GQ_VIII_Exp9.tsv"
+archive = "fragpipe-unknown_tmt6-apms_pride-PXD028110.zip"
+files = { "psm_GQ_VIII_Exp9.tsv" = "fragpipe-unknown_tmt6-apms_pride-PXD028110/psm_GQ_VIII_Exp9.tsv" }
+
+[[records.datasets]]
+name = "fragpipe-unknown_tmt10-proximity_pride-PXD033764_MB-I-88-1"
+module = "PXD033764"
+software_name = "FragPipe"
+input = "MB-I-88-1_psm.tsv"
+archive = "fragpipe-unknown_tmt10-proximity_pride-PXD033764.zip"
+files = { "MB-I-88-1_psm.tsv" = "fragpipe-unknown_tmt10-proximity_pride-PXD033764/MB-I-88-1_psm.tsv", "TMT_annotation.csv" = "fragpipe-unknown_tmt10-proximity_pride-PXD033764/TMT_annotation.csv" }
+
+[[records.datasets]]
+name = "fragpipe-unknown_tmt10-proximity_pride-PXD033764_ZL-I-112-1"
+module = "PXD033764"
+software_name = "FragPipe"
+input = "ZL-I-112-1_psm.tsv"
+archive = "fragpipe-unknown_tmt10-proximity_pride-PXD033764.zip"
+files = { "ZL-I-112-1_psm.tsv" = "fragpipe-unknown_tmt10-proximity_pride-PXD033764/ZL-I-112-1_psm.tsv", "TMT_annotation.csv" = "fragpipe-unknown_tmt10-proximity_pride-PXD033764/TMT_annotation.csv" }
+
 [[records]]
 name = "maxquant_entrapment"
 record_id = 23150735

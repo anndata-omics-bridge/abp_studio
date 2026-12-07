@@ -1,0 +1,194 @@
+"""Studio on a Docker host: build the image here, load it there, run Studio commands inside it.
+
+The host is configured outside Studio: ``STUDIO_HOST`` is its SSH destination (``user@host``
+or an SSH alias) and ``STUDIO_HOST_ROOT`` the folder there that holds everything, in the
+workspace's layout: ``test_data_download/`` (the fixture store), ``apb_outputs/`` (runs),
+``corpuses/``, ``workflow_tables/``, ``viewer/`` and ``config/``. A file server serves
+``viewer/``, ``apb_outputs/`` and the store where they are written. Each deploy replaces the
+viewer, corpus files and workflow tables and removes the previous image, here and on the host.
+"""
+
+from __future__ import annotations
+
+import os
+import shlex
+import shutil
+import subprocess
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Annotated
+
+from cyclopts import App, Parameter
+from loguru import logger
+
+from apb_studio.corpus.cli import VIEWER_WEB_ROOT
+from apb_studio.settings import StudioSettings, save_settings
+
+IMAGE = "apb-studio"
+CURRENT = f"{IMAGE}:current"
+PLATFORM = "linux/arm64"
+CONTAINER_ROOT = Path("/data")
+"""Where the host folder is mounted: the image's working directory, and ``XDG_CONFIG_HOME``
+is its ``config/``, so Studio reads the settings ``install`` writes."""
+SOURCE = Path("/src/apb_studio")
+"""Studio's checkout inside the image, with the corpus files and workflow tables."""
+
+SITE_RUNS: tuple[tuple[str, ...], ...] = (
+    # conversion: routine in three formats, problems
+    ("routine", "convert"),
+    ("routine", "convert", "--format", "duckdb"),
+    ("routine", "convert", "--format", "parquet"),
+    ("problems", "convert"),
+    # manuscript Figure 5: one dataset at a time
+    ("proteobench_f3", "convert_peptidoform_ion", "--cores", "1"),
+    ("proteobench_f3", "convert", "--cores", "1"),
+    ("large_inputs", "convert_no_param", "--cores", "1"),
+    ("large_inputs", "convert_no_param", "--format", "duckdb", "--cores", "1"),
+    ("large_inputs", "convert_no_param", "--format", "parquet", "--cores", "1"),
+    # apb-export targets, for their tools' users
+    ("routine", "export_qfeatures"),
+    ("routine", "export_msmu"),
+    ("routine", "export_alphapepttools"),
+    ("routine", "export_prolfqua"),
+    ("routine", "export_proteopy"),
+    ("routine", "export_qpx_pmultiqc"),
+    # ProteoBench scoring and pMultiQC: the ProteoBench submissions of proteobench_f3
+    ("proteobench", "proteobench_pmultiqc"),
+)
+"""Every run the public site shows, as ``corpus run`` arguments, each with ``--strict``."""
+
+app = App(name="studio-host", help="Build, deploy and run APB Studio on a Docker host.")
+
+
+def _workspace() -> Path:
+    """The anndata_bridge workspace this checkout of Studio sits in."""
+    return Path(__file__).resolve().parents[4]
+
+
+def _setting(name: str) -> str:
+    """A host setting from the environment; Studio itself names no host."""
+    value = os.environ.get(name)
+    if not value:
+        raise SystemExit(
+            f"Set {name}: STUDIO_HOST is the SSH destination, STUDIO_HOST_ROOT its folder"
+        )
+    return value
+
+
+def _ssh(command: str) -> list[str]:
+    """``command`` as a shell line on the host."""
+    return ["ssh", _setting("STUDIO_HOST"), command]
+
+
+def _docker_run(image: str, arguments: list[str]) -> str:
+    """A shell line on the host running ``arguments`` in ``image`` as the logged-in user."""
+    return " ".join([
+        "docker run --rm --init",
+        '--user "$(id -u):$(id -g)"',
+        f"-v {shlex.quote(_setting('STUDIO_HOST_ROOT'))}:{CONTAINER_ROOT}",
+        image,
+        *(shlex.quote(argument) for argument in arguments),
+    ])
+
+
+def _run(command: list[str]) -> None:
+    logger.info("{}", shlex.join(command))
+    subprocess.run(command, check=True)
+
+
+def _tags(command: list[str]) -> list[str]:
+    """The tags of ``IMAGE`` that ``command`` lists, one per line."""
+    output = subprocess.run(command, check=True, capture_output=True, text=True).stdout
+    return [tag for tag in output.split() if tag and tag != "<none>"]
+
+
+@app.command
+def deploy() -> None:
+    """Build the image, load it on the host, install viewer and settings, drop old images."""
+    tag = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
+    image = f"{IMAGE}:{tag}"
+    workspace = _workspace()
+    _run(
+        [
+            "docker", "buildx", "build", "--platform", PLATFORM, "--load",
+            "-f", str(workspace / "apb_studio" / "docker" / "Dockerfile"),
+            "-t", image, str(workspace),
+        ]
+    )  # fmt: skip
+    logger.info("Loading {} on {}", image, _setting("STUDIO_HOST"))
+    save = subprocess.Popen(
+        ["docker", "save", "--platform", PLATFORM, image], stdout=subprocess.PIPE
+    )
+    load = subprocess.run(_ssh("docker load"), stdin=save.stdout, check=False)
+    if save.stdout is not None:
+        save.stdout.close()
+    if save.wait() != 0 or load.returncode != 0:
+        raise SystemExit(f"Loading {image} on {_setting('STUDIO_HOST')} failed")
+    root = shlex.quote(_setting("STUDIO_HOST_ROOT"))
+    _run(_ssh(f"mkdir -p {root} && {_docker_run(image, ['studio-host', 'install'])}"))
+    _run(_ssh(f"docker tag {image} {CURRENT}"))
+    listing = ["docker", "images", IMAGE, "--format", "{{.Tag}}"]
+    stale = [t for t in _tags(_ssh(shlex.join(listing))) if t not in {tag, "current"}]
+    if stale:
+        _run(_ssh(shlex.join(["docker", "image", "rm", *(f"{IMAGE}:{t}" for t in stale)])))
+    local = [t for t in _tags(listing) if t != tag]
+    _run(["docker", "image", "rm", image, *(f"{IMAGE}:{t}" for t in local)])
+    logger.info("Deployed {} on {} as {}", image, _setting("STUDIO_HOST"), CURRENT)
+
+
+@app.command(name="exec")
+def exec_(
+    arguments: Annotated[
+        list[str],
+        Parameter(help="A Studio command, e.g. corpus run routine", allow_leading_hyphen=True),
+    ],
+    /,
+) -> None:
+    """Run a Studio command on the host, in the deployed image, against the host folder."""
+    _run(_ssh(_docker_run(CURRENT, arguments)))
+
+
+@app.command
+def stage() -> None:
+    """Download each corpus the site shows on the host, then run every site run there.
+
+    A failed dataset is a report and the next run goes on; a failed command stops the stage.
+    """
+    for corpus in dict.fromkeys(run[0] for run in SITE_RUNS):
+        exec_(["fixture", "download", corpus])
+    for run in SITE_RUNS:
+        exec_(["corpus", "run", *run, "--strict"])
+
+
+@app.command
+def install() -> None:
+    """Inside the image: write viewer, corpus files, workflow tables and settings to the host.
+
+    Replaces what an earlier deploy wrote there; runs and fixtures are left alone.
+    """
+    for name in ("viewer", "corpuses", "workflow_tables"):
+        shutil.rmtree(CONTAINER_ROOT / name, ignore_errors=True)
+    shutil.copytree(VIEWER_WEB_ROOT, CONTAINER_ROOT / "viewer")
+    shutil.copytree(SOURCE / "corpuses", CONTAINER_ROOT / "corpuses")
+    shutil.copytree(SOURCE / "workflow_tables", CONTAINER_ROOT / "workflow_tables")
+    for name in ("test_data_download", "apb_outputs"):
+        (CONTAINER_ROOT / name).mkdir(exist_ok=True)
+    save_settings(
+        StudioSettings(
+            test_data_root=CONTAINER_ROOT / "test_data_download",
+            output_root=CONTAINER_ROOT / "apb_outputs",
+        ),
+        CONTAINER_ROOT / "config" / "apb-studio" / "settings.json",
+    )
+    logger.info(
+        "Installed viewer, corpus files, workflow tables and settings in {}", CONTAINER_ROOT
+    )
+
+
+def main() -> None:
+    """Run the host command-line application."""
+    app()
+
+
+if __name__ == "__main__":
+    main()

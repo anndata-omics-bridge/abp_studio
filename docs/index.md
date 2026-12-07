@@ -1,14 +1,15 @@
 # APB Studio
 
-APB Studio provides two local applications over the APB2 toolchain:
+APB Studio runs the AnnData Proteomics Bridge on real proteomics datasets. The Fixture Manager acquires vendor results from ProteoBench and Zenodo. The Corpus Runner runs conversion, scoring, and other workflows over selected datasets and records what happened. See the [APB2 documentation](https://anndata-omics-bridge.github.io/apb2/) for supported formats and conversion.
 
-- **Fixture Manager** owns the ProteoBench and Zenodo fixture and resource inventory.
-- **Corpus Runner** schedules concrete Python workflows through Snakemake, writes per-dataset JSON reports, and exposes settings and progress to the TypeScript corpus viewer.
+## Browse online
 
-The applications share typed, disk-backed settings. APB2 and its focused tools own conversion, annotation, FASTA handling, aggregation, ProteoBench scoring, capability resolution, and artifact summaries; Studio owns orchestration and presentation.
+- Inspect converted data, benchmark scores, and run diagnostics in the [Corpus viewer](https://fgcz-ms.uzh.ch/public/apb-studio/)
+- See how APB2 parses vendor tables in the [Rules viewer](https://fgcz-ms.uzh.ch/public/apb-rules/)
+- Find how result fields are named across software versions in the [Catalog viewer](https://fgcz-ms.uzh.ch/public/apb-catalog/)
+- Open public records, including the mzTab and mzTab-M inventory, in [Zenodo datasets](datasets.md)
 
-See [Install](install.md) for the checkout and its sibling packages,
-[Architecture](architecture.md) for the data-flow contract,
-[Adding a workflow](workflows.md) for the one file a new pipeline needs,
-[External datasets](datasets.md) for the Zenodo records outside ProteoBench, and
-[Development](development.md) for the complete local quality gate.
+## Run locally
+
+- Set up Studio and convert the routine fixtures in [Install and first run](install.md)
+- Choose a corpus and workflow, inspect the results, and troubleshoot failures in [Run and inspect corpora](corpora.md)

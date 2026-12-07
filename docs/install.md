@@ -1,6 +1,8 @@
-# Install
+# Install and first run
 
-APB Studio runs from a checkout with its sibling packages in neighbouring folders; `uv sync` installs them editable from there.
+## Install the workspace
+
+APB Studio requires Git, Python 3.13 or later, and [uv](https://docs.astral.sh/uv/getting-started/installation/). Clone these repositories into the same parent directory. `uv sync` installs the sibling packages in editable mode.
 
 ```bash
 git clone https://github.com/anndata-omics-bridge/apb2.git
@@ -14,10 +16,24 @@ cd apb_studio
 uv sync --frozen --extra dev --group docs
 ```
 
-Export workflows also need [apb-export](https://github.com/anndata-omics-bridge/apb-export) on `PATH`: clone it beside the others and run `uv tool install --editable ../apb-export`. Node is needed only to change the viewers.
+## Run the routine corpus
 
-The `aggregate` and `aggregate_medpolish` workflows run the private `apb-aggregate` command, which APB Studio does not install. Install it once with `uv tool install --editable ../apb-aggregate` so it is on `PATH`.
+Run these three commands from the Studio checkout to download the `routine` fixtures, convert them with APB2, and start the local corpus viewer.
 
-The executables declared by the selected workflow must be on `PATH`. The development extra installs the workspace checkouts for local integration testing; Studio invokes them only through subprocesses.
+```bash
+uv run fixture download routine
+uv run corpus run routine convert --no-force
+uv run corpus view
+```
 
-Then acquire fixtures, run a corpus and open the viewer as the [README](https://github.com/anndata-omics-bridge/abp_studio#start) shows.
+Open `http://127.0.0.1:8766/` while `corpus view` is running. In **Runs**, choose the `routine` corpus and `convert` workflow. The `--no-force` flag lets Snakemake reuse current results. See the [corpus guide](corpora.md).
+
+For results you can open without an installation, see the [published runs at FGCZ](https://fgcz-ms.uzh.ch/public/apb-studio/).
+
+## Optional workflow tools
+
+Studio resolves the executables declared by the selected workflow from `PATH`. The checkout setup above covers `convert`.
+
+- Export workflows require `apb-export`. Clone it alongside Studio and run `uv tool install --editable ../apb-export`. See the [apb-export repository](https://github.com/anndata-omics-bridge/apb-export).
+- `aggregate` and `aggregate_medpolish` require the private `apb-aggregate` checkout. With access to the checkout, run `uv tool install --editable ../apb-aggregate`.
+- Viewer development requires Node. See [Development](development.md#viewer-development).

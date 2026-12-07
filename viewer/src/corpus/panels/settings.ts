@@ -15,7 +15,7 @@ export interface SettingsRun {
 
 import { emptyCsv, fileUrl, readStore, sourceUrl } from '../lib/fetch.js'
 import { renderJson } from '../render/dom.js'
-import { fileLink } from '../render/links.js'
+import { fileLink } from '../../shared/file-links.js'
 import { mountTable } from '../render/tabulator.js'
 
 const tableOptions: Options = {

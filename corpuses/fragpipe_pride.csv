@@ -1,0 +1,38 @@
+dataset,note
+zenodo/fragpipe_pride/fragpipe-19.0_tmtpro16-chemoproteomics_pride-PXD085647,FragPipe 19.0 · TMTpro 16 · chemoproteomics
+zenodo/fragpipe_pride/fragpipe-20.0_tmt10-tpp-nterm_pride-PXD057760_WPA,"FragPipe 20.0 · TMT 10 · thermal proteome profiling, whole proteome and TAILS N-terminome · WPA"
+zenodo/fragpipe_pride/fragpipe-20.0_tmt10-tpp-nterm_pride-PXD057760_WPB,"FragPipe 20.0 · TMT 10 · thermal proteome profiling, whole proteome and TAILS N-terminome · WPB"
+zenodo/fragpipe_pride/fragpipe-20.0_tmt10-tpp-nterm_pride-PXD057760_NtermA,"FragPipe 20.0 · TMT 10 · thermal proteome profiling, whole proteome and TAILS N-terminome · NtermA"
+zenodo/fragpipe_pride/fragpipe-20.0_tmt10-tpp-nterm_pride-PXD057760_NtermB,"FragPipe 20.0 · TMT 10 · thermal proteome profiling, whole proteome and TAILS N-terminome · NtermB"
+zenodo/fragpipe_pride/fragpipe-21.0_tmtpro16-proteome_pride-PXD080009,FragPipe 21.0 · TMTpro 16 · proteome
+zenodo/fragpipe_pride/fragpipe-21.1_tmtpro16-nterm_pride-PXD051470,FragPipe 21.1 · TMTpro 16 · N-terminomics
+zenodo/fragpipe_pride/fragpipe-21.1_tmtpro16-proximity_pride-PXD066159-P3190,FragPipe 21.1 · TMTpro 16 · proximity labelling (BioID)
+zenodo/fragpipe_pride/fragpipe-21.1_tmt10-proximity_pride-PXD066159-P3754,FragPipe 21.1 · TMT 10 · proximity labelling (BioID)
+zenodo/fragpipe_pride/fragpipe-21.1_tmtpro16-proximity_pride-PXD072359_HAtag_Set1,FragPipe 21.1 · TMTpro 16 · proximity labelling (BioID2) · HAtag_Set1
+zenodo/fragpipe_pride/fragpipe-21.1_tmtpro16-proximity_pride-PXD072359_HAtag_Set2,FragPipe 21.1 · TMTpro 16 · proximity labelling (BioID2) · HAtag_Set2
+zenodo/fragpipe_pride/fragpipe-21.1_tmtpro16-proximity_pride-PXD072359_Myctag_Set1,FragPipe 21.1 · TMTpro 16 · proximity labelling (BioID2) · Myctag_Set1
+zenodo/fragpipe_pride/fragpipe-21.1_tmtpro16-proximity_pride-PXD072359_Myctag_Set2,FragPipe 21.1 · TMTpro 16 · proximity labelling (BioID2) · Myctag_Set2
+zenodo/fragpipe_pride/fragpipe-22.0_tmt6-proteome_pride-PXD066092_TET1KO,FragPipe 22.0 · TMT 6 · proteome · TET1KO
+zenodo/fragpipe_pride/fragpipe-22.0_tmt6-proteome_pride-PXD066092_TET1OE,FragPipe 22.0 · TMT 6 · proteome · TET1OE
+zenodo/fragpipe_pride/fragpipe-22.0_tmt10-proteome_pride-PXD086067,FragPipe 22.0 · TMT 10 · proteome
+zenodo/fragpipe_pride/fragpipe-22.1-build02_tmt6-proximity_pride-PXD066159-P3872,FragPipe 22.1-build02 · TMT 6 · proximity labelling (BioID)
+zenodo/fragpipe_pride/fragpipe-22.1-build02_tmtpro16-proteome_pride-PXD073713_Set1,FragPipe 22.1-build02 · TMTpro 16 · proteome · Set1
+zenodo/fragpipe_pride/fragpipe-22.1-build02_tmtpro16-proteome_pride-PXD073713_Set2,FragPipe 22.1-build02 · TMTpro 16 · proteome · Set2
+zenodo/fragpipe_pride/fragpipe-23.0_tmtpro16-phospho_pride-PXD068522_pST,FragPipe 23.0 · TMTpro 16 · phosphoproteomics (pY and pST enrichments) · pST
+zenodo/fragpipe_pride/fragpipe-23.0_tmtpro16-phospho_pride-PXD068522_pY,FragPipe 23.0 · TMTpro 16 · phosphoproteomics (pY and pST enrichments) · pY
+zenodo/fragpipe_pride/fragpipe-23.0_tmt10-proteome_pride-PXD073367,FragPipe 23.0 · TMT 10 · proteome
+zenodo/fragpipe_pride/fragpipe-23.0_tmtpro16-psilac_pride-PXD073468_LH,FragPipe 23.0 · TMTpro 16 · dynamic SILAC with TMT · LH
+zenodo/fragpipe_pride/fragpipe-23.0_tmtpro16-psilac_pride-PXD073468_LHM,FragPipe 23.0 · TMTpro 16 · dynamic SILAC with TMT · LHM
+zenodo/fragpipe_pride/fragpipe-23.0_tmtpro16-interactome_pride-PXD076034,FragPipe 23.0 · TMTpro 16 · interactome (affinity purification)
+zenodo/fragpipe_pride/fragpipe-24.0_tmt6-oglcnac_pride-PXD073249,FragPipe 24.0 · TMT 6 · O-GlcNAc glycoproteomics
+zenodo/fragpipe_pride/fragpipe-24.0_tmtpro16-proteome_pride-PXD083454,FragPipe 24.0 · TMTpro 16 · proteome
+zenodo/fragpipe_pride/fragpipe-unknown_tmt6-apms_pride-PXD028110_GQ_VII_Exp11,FragPipe unknown · TMT 6 · affinity purification (AP-MS) · GQ_VII_Exp11
+zenodo/fragpipe_pride/fragpipe-unknown_tmt6-apms_pride-PXD028110_GQ_VII_Exp27,FragPipe unknown · TMT 6 · affinity purification (AP-MS) · GQ_VII_Exp27
+zenodo/fragpipe_pride/fragpipe-unknown_tmt6-apms_pride-PXD028110_GQ_VII_Exp28,FragPipe unknown · TMT 6 · affinity purification (AP-MS) · GQ_VII_Exp28
+zenodo/fragpipe_pride/fragpipe-unknown_tmt6-apms_pride-PXD028110_GQ_VII_Exp33,FragPipe unknown · TMT 6 · affinity purification (AP-MS) · GQ_VII_Exp33
+zenodo/fragpipe_pride/fragpipe-unknown_tmt6-apms_pride-PXD028110_GQ_VII_Exp34,FragPipe unknown · TMT 6 · affinity purification (AP-MS) · GQ_VII_Exp34
+zenodo/fragpipe_pride/fragpipe-unknown_tmt6-apms_pride-PXD028110_GQ_VII_Exp36,FragPipe unknown · TMT 6 · affinity purification (AP-MS) · GQ_VII_Exp36
+zenodo/fragpipe_pride/fragpipe-unknown_tmt6-apms_pride-PXD028110_GQ_VII_Exp39,FragPipe unknown · TMT 6 · affinity purification (AP-MS) · GQ_VII_Exp39
+zenodo/fragpipe_pride/fragpipe-unknown_tmt6-apms_pride-PXD028110_GQ_VIII_Exp9,FragPipe unknown · TMT 6 · affinity purification (AP-MS) · GQ_VIII_Exp9
+zenodo/fragpipe_pride/fragpipe-unknown_tmt10-proximity_pride-PXD033764_MB-I-88-1,"FragPipe unknown · TMT 10 · proximity labelling (APEX2, HRP) · MB-I-88-1"
+zenodo/fragpipe_pride/fragpipe-unknown_tmt10-proximity_pride-PXD033764_ZL-I-112-1,"FragPipe unknown · TMT 10 · proximity labelling (APEX2, HRP) · ZL-I-112-1"

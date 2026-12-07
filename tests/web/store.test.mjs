@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { joinSubmissions, parseStoreIndex, parseSubmissionJson, parseSummary, storageRows, summaryPath } from '../../viewer/src/fixture/lib/store.ts'
+import { joinSubmissions, parseStoreIndex, parseSubmissionJson, parseSummary, storageRows, summaryPath, zenodoDatasets } from '../../viewer/src/fixture/lib/store.ts'
 
 const CATALOG = [
   {
@@ -68,6 +68,50 @@ test('a summary URL is composed from the pattern the index publishes', () => {
   assert.equal(summaryPath(pattern, CATALOG[1]), 'submissions/Other/b/summary.json')
 })
 
+test('Zenodo manifest entries keep their record, software and exact stored filenames', () => {
+  const key = 'zenodo/fragpipe_pride/tmt-psms'
+  const rows = zenodoDatasets([
+    { dataset: 'Results_quant_ion_DDA/submission', status: 'ok' },
+    {
+      dataset: key,
+      module: 'PXD000001',
+      software_name: 'FragPipe',
+      software_version: '24.0',
+      status: 'ok',
+      dataset_dir: key,
+      input_file_path: `${key}/run #1.psm.tsv.gz`,
+      vendor_parameter_file_paths: `${key}/fragpipe.workflow;${key}/settings.txt;${key}/../other/settings.txt`
+    }
+  ])
+
+  assert.deepEqual(rows, [{
+    key, record: 'fragpipe_pride', name: 'tmt-psms', module: 'PXD000001', software: 'FragPipe', version: '24.0', status: 'ok',
+    files: [
+      { path: `${key}/run #1.psm.tsv.gz`, label: 'run #1.psm.tsv.gz' },
+      { path: `${key}/fragpipe.workflow`, label: 'fragpipe.workflow' },
+      { path: `${key}/settings.txt`, label: 'settings.txt' },
+      { path: key, label: 'Browse files', directory: true }
+    ]
+  }])
+})
+
+test('a downloaded folder input has one browse link', () => {
+  const key = 'zenodo/directlfq/MaxQuant_boxcar'
+  const [dataset] = zenodoDatasets([{ dataset: key, status: 'ok', dataset_dir: key, input_file_path: key }])
+
+  assert.deepEqual(dataset.files, [{ path: key, label: 'Browse files', directory: true }])
+})
+
+test('Zenodo lists datasets pending download without links', () => {
+  const key = 'zenodo/apb_examples/example'
+  const [dataset] = zenodoDatasets([{
+    dataset: key, status: 'not_selected', dataset_dir: key, input_file_path: `${key}/results.tsv.gz`
+  }])
+
+  assert.equal(dataset.status, 'not_selected')
+  assert.deepEqual(dataset.files, [])
+})
+
 test('an index missing its byte counts degrades instead of reporting NaN', () => {
   const rows = storageRows({ root: '/store' }, [])
   const byKey = new Map(rows.map((row) => [row.key, row.value]))
@@ -85,21 +129,25 @@ test('a bare NaN in a submission document parses as a missing value', () => {
 })
 
 test('storage rows report sizes in gigabytes and name what is absent', () => {
-  assert.deepEqual(storageRows(null), [{ key: 'Store', value: 'index.json not available' }])
+  assert.deepEqual(storageRows(null), [
+    { key: 'Store', value: 'index.json not available' },
+    { key: 'Zenodo datasets on disk', value: '0' }
+  ])
   const index = {
     root: '/store',
     fasta: [],
     tables: [{ name: 'catalog.csv', sizeBytes: 27287 }],
     bytes: { metadata: 1e8, fasta: 0 }
   }
-  const rows = storageRows(index, [{ size_bytes: 1.5e9 }, { size_bytes: 5e8 }])
+  const rows = storageRows(index, [{ size_bytes: 1.5e9 }, { size_bytes: 5e8 }], 3)
   const byKey = new Map(rows.map((row) => [row.key, row.value]))
   assert.equal(byKey.get('Store root'), '/store')
   assert.equal(byKey.get('Submissions on disk'), '2')
-  assert.equal(byKey.get('Vendor tables size'), '2.00 GB')
+  assert.equal(byKey.get('Zenodo datasets on disk'), '3')
+  assert.equal(byKey.get('ProteoBench vendor tables size'), '2.00 GB')
   assert.equal(byKey.get('FASTA files'), 'none')
   assert.equal(byKey.get('catalog.csv'), '27.3 kB')
-  assert.equal(new Map(storageRows(index).map((r) => [r.key, r.value])).get('Vendor tables size'), '0.00 GB')
+  assert.equal(new Map(storageRows(index).map((r) => [r.key, r.value])).get('ProteoBench vendor tables size'), '0.00 GB')
 })
 
 

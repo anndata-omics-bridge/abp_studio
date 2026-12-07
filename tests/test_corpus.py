@@ -17,6 +17,7 @@ from apb_studio.corpus.clean import clear_results, delete_run
 from apb_studio.corpus.config import corpus_files
 from apb_studio.corpus.discovery import (
     available_workflows,
+    workflow_parameter_inputs,
     workflow_path,
     workflow_table_name,
     workflow_tools,
@@ -67,6 +68,8 @@ from apb_studio.workflows.workflow_convert_peptidoform_ion import (
     steps as convert_peptidoform_ion_steps,
 )
 from apb_studio.workflows.workflow_export_msmu import steps as export_msmu_steps
+from apb_studio.workflows.workflow_export_proteopy import steps as proteopy_steps
+from apb_studio.workflows.workflow_export_qpx_pmultiqc import steps as qpx_pmultiqc_steps
 from apb_studio.workflows.workflow_proteobench import WORKFLOW_COLUMNS as PROTEOBENCH_COLUMNS
 from apb_studio.workflows.workflow_proteobench import steps as proteobench_steps
 from apb_studio.workflows.workflow_proteobench_entrapment import (
@@ -708,6 +711,16 @@ def test_only_declared_executables_are_resolved(
     )
     assert set(both) == {"apb2", "apb-aggregate"}
 
+    pmultiqc_bin = tmp_path / "apb-pmultiqc"
+    pmultiqc_bin.write_text("#!/bin/sh\n")
+    pmultiqc_bin.chmod(0o755)
+    qpx = resolve_tools(
+        RunOptions(
+            workflow="export_qpx_pmultiqc", apb_executable=apb2, pmultiqc_executable=pmultiqc_bin
+        )
+    )
+    assert set(qpx) == {"apb2", "apb-pmultiqc"}
+
 
 def test_a_workflow_must_declare_tools_as_a_tuple_of_names(
     monkeypatch: pytest.MonkeyPatch,
@@ -747,6 +760,8 @@ def test_discovery_and_named_selection(tmp_path: Path) -> None:
         "export_msmu",
         "export_prolfqua",
         "export_proteopy",
+        "export_qfeatures",
+        "export_qpx_pmultiqc",
         "proteobench",
         "proteobench_entrapment",
         "proteobench_plasma",
@@ -1960,8 +1975,8 @@ def test_clean_command_does_not_create_a_missing_run_directory(tmp_path: Path) -
     [
         ("msmu", ".h5mu"),
         ("prolfqua", ".h5ad"),
-        ("proteopy", ".h5ad"),
         ("alphapepttools", ".h5mu"),
+        ("qfeatures", ".h5mu"),
     ],
 )
 def test_export_workflows_call_apb_export_from_its_own_environment(
@@ -1986,3 +2001,79 @@ def test_export_workflows_call_apb_export_from_its_own_environment(
     assert step.command[3] == str(output)
     sidecar = Artifact(role="representation", path=output.with_name(f"{output.name}.apb.json"))
     assert step.outputs == [Artifact(role="export", path=output), sidecar]
+
+
+def test_proteopy_export_writes_ions_then_proteins_into_one_folder(tmp_path: Path) -> None:
+    """Ions first: an ion-only vendor fails the protein export, which skips later steps."""
+    context = WorkflowContext(
+        corpus=tmp_path / "corpus.csv",
+        data_root=tmp_path,
+        dataset=dataset(),
+        output_dir=tmp_path / "outputs",
+        report=tmp_path / "report.json",
+        tools={"apb-export": tmp_path / "apb-export"},
+    )
+
+    ions, proteins = proteopy_steps(context)
+
+    assert workflow_tools("export_proteopy") == ("apb-export",)
+    assert [ions.command[1], proteins.command[1]] == ["proteopy_ion", "proteopy"]
+    for step, name in ((ions, "proteopy_ion.h5ad"), (proteins, "proteopy.h5ad")):
+        output = context.output_dir / name
+        assert step.command[3] == str(output)
+        sidecar = Artifact(role="representation", path=output.with_name(f"{name}.apb.json"))
+        assert step.outputs == [Artifact(role="export", path=output), sidecar]
+
+
+@pytest.mark.parametrize("target", ["alphapepttools", "msmu", "prolfqua", "proteopy", "qfeatures"])
+def test_export_workflows_accept_datasets_without_parameter_files(
+    tmp_path: Path, target: str
+) -> None:
+    """Without --params, apb-export picks the parse rule from --software alone."""
+    without_parameters = dataset().model_copy(update={"vendor_parameter_files": ()})
+    context = WorkflowContext(
+        corpus=tmp_path / "corpus.csv",
+        data_root=tmp_path,
+        dataset=without_parameters,
+        output_dir=tmp_path / "outputs",
+        report=tmp_path / "report.json",
+        tools={"apb-export": tmp_path / "apb-export"},
+    )
+    module = importlib.import_module(f"apb_studio.workflows.workflow_export_{target}")
+
+    assert workflow_parameter_inputs(f"export_{target}", tmp_path, without_parameters) == ()
+    for step in module.steps(context):
+        assert "--params" not in step.command
+        assert "--software" in step.command
+        assert all(artifact.role != "vendor_parameter_file" for artifact in step.inputs)
+
+
+@pytest.mark.parametrize(
+    ("storage_format", "suffix"),
+    [("hdf5", ".h5mu"), ("duckdb", ".duckdb"), ("parquet", ".parquet")],
+)
+def test_qpx_pmultiqc_reports_on_the_converted_result(
+    tmp_path: Path, storage_format: StorageFormat, suffix: str
+) -> None:
+    """apb-pmultiqc reads the stored result and writes into a folder only it creates."""
+    context = WorkflowContext(
+        corpus=tmp_path / "corpus.csv",
+        data_root=tmp_path,
+        dataset=dataset(),
+        output_dir=tmp_path / "outputs",
+        report=tmp_path / "report.json",
+        format=storage_format,
+        tools={"apb2": tmp_path / "apb2", "apb-pmultiqc": tmp_path / "apb-pmultiqc"},
+    )
+
+    convert, report = qpx_pmultiqc_steps(context)
+
+    assert workflow_tools("export_qpx_pmultiqc") == ("apb2", "apb-pmultiqc")
+    assert [convert.name, report.name] == ["convert", "pmultiqc"]
+    converted = context.output_dir / f"converted{suffix}"
+    report_dir = context.output_dir / "qpx_pmultiqc"
+    assert report.command == [str(tmp_path / "apb-pmultiqc"), str(converted), str(report_dir)]
+    assert report.inputs == [Artifact(role="result", path=converted, format=storage_format)]
+    assert report.outputs == [Artifact(role="qpx_pmultiqc", path=report_dir)]
+    without_parameters = dataset().model_copy(update={"vendor_parameter_files": ()})
+    assert workflow_parameter_inputs("export_qpx_pmultiqc", tmp_path, without_parameters) == ()

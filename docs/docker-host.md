@@ -1,0 +1,76 @@
+# Run Studio on a Docker host
+
+`studio-host` is Studio's command line for running corpora on a remote Docker host, installed with Studio like `corpus` and `fixture`. It builds a Docker image on your machine, loads it onto the host over SSH and runs Studio commands inside it there. Runs are written into one host folder, which a file server can serve where they are written; nothing is copied. `uv run studio-host --help` lists the commands.
+
+The host and folder below are examples; Studio names no host.
+
+## Before you start
+
+- Docker running on your machine. The image is built for linux/arm64
+- The sibling repositories checked out beside `apb_studio`, as in the anndata_bridge workspace. The image is built from your working tree, uncommitted changes included
+- SSH access to the host, with your account in its Docker group
+- The host's SSH destination and folder in two environment variables, for example in fish:
+
+```fish
+set -Ux STUDIO_HOST user@docker-host
+set -Ux STUDIO_HOST_ROOT /srv/apb-studio
+```
+
+`STUDIO_HOST` may also be an alias from your SSH config.
+
+## 1. Deploy, after every code change
+
+```bash
+cd apb_studio
+uv run studio-host deploy
+```
+
+- Builds the image from the workspace and loads it on the host over SSH: about 5 GB, a few minutes
+- Writes the viewer, corpus files, workflow tables and settings into `STUDIO_HOST_ROOT`
+- Tags the new image `apb-studio:current` and removes older Studio images on both machines
+- The image is never pushed to a registry, so private sibling packages stay private
+
+## 2. Run everything the site shows
+
+```bash
+caffeinate -dimsu uv run studio-host stage
+```
+
+- Downloads each corpus the site uses into the host's fixture store; stored files are skipped and interrupted downloads resume
+- Then runs every site run in order, each with `--strict`. The list is `SITE_RUNS` in `apb_studio/host/cli.py`
+- Every run replaces its previous results
+- Takes hours: the manuscript runs use one core, and `proteobench` scores every ProteoBench submission. The loop runs on your machine, so keep it awake (`caffeinate` on macOS)
+
+## 3. Run one command
+
+`studio-host exec` runs any `corpus` or `fixture` command in `apb-studio:current` on the host:
+
+```bash
+uv run studio-host exec corpus run routine export_qfeatures --cores 8
+uv run studio-host exec fixture download routine
+uv run studio-host exec corpus configure
+```
+
+## The host folder
+
+`STUDIO_HOST_ROOT` holds everything, in the workspace's layout. To publish, serve three of its folders with directory listings, in the layout of [Publish viewers and runs](publishing.md):
+
+| Folder | Content | Serve at |
+| --- | --- | --- |
+| `viewer/` | Corpus viewer | `/` |
+| `apb_outputs/` | Runs and their index | `/data/` |
+| `test_data_download/` | Fixture store | `/fixtures/` |
+| `corpuses/`, `workflow_tables/` | Copied from the image at deploy | not served |
+| `config/` | Studio settings for the container | not served |
+
+Hide `.snakemake` and `run.lock` under `/data/`; they are scheduler state.
+
+## Check a run
+
+- Reports: `apb_outputs/corpus/<corpus>/<workflow>/<format>/reports/*.json`; a failed dataset has `"status": "failed"`
+- Summary of failures: `oddities.json` in the same run folder
+- Running containers: `docker ps --filter ancestor=apb-studio:current`
+
+## Stopping
+
+Stopping `stage` or `exec` on your machine ends the loop, but the container already started on the host keeps running. Stop it there with `docker stop <id>`.

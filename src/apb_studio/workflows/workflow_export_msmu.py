@@ -8,10 +8,12 @@ flags include the FASTA's; any other dataset exports with the vendor's own flags
 from __future__ import annotations
 
 from apb_studio.corpus.models import StepSpec
+from apb_studio.corpus.parameters import optional_parameter_inputs
 from apb_studio.corpus.workflow_cli import WorkflowContext, main
 from apb_studio.workflows.export import TOOL, export_step, module_fasta
 
 TOOLS = (TOOL,)
+PARAMETER_INPUTS = optional_parameter_inputs
 WORKFLOW_TABLE = "workflow_proteobench.csv"
 
 

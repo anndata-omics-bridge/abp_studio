@@ -27,14 +27,16 @@ apb-fasta = { path = "../apb-fasta", editable = true }
 apb-proteobench = { path = "../apb-proteobench", editable = true }
 apb2 = { path = "../apb2", editable = true }
 protein-fasta = { path = "../protein_fasta", editable = true }
+# bigbio/pmultiqc#766: pyopenms optional, so pmultiqc installs on linux/arm64. Back to PyPI once released.
+pmultiqc = { git = "https://github.com/wolski/pmultiqc.git", rev = "55fa90fb54b4fe315956e1208f3a3d542efee8c4" }
 
 [project.optional-dependencies]
 samples = [
-    "apb2",
+    "apb2[duckdb,excel]",
     "apb-fasta",
     "apb-proteobench",
     "multiqc>=1.35,<1.36",
-    "pmultiqc>=0.0.48,<0.1",
+    "pmultiqc",
     "protein-fasta[cli]",
 ]
 dev = [
@@ -64,6 +66,7 @@ catalog = "apb_studio.catalog_viewer.cli:main"
 corpus = "apb_studio.corpus.cli:main"
 fixture = "apb_studio.proteobench_fixtures:main"
 rules = "apb_studio.rules_viewer.cli:main"
+studio-host = "apb_studio.host.cli:main"
 
 [build-system]
 requires = ["hatchling>=1.28,<2"]

@@ -9,7 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from apb_studio.corpus.models import Artifact, StepSpec
-from apb_studio.corpus.parameters import required_parameter_inputs
+from apb_studio.corpus.parameters import optional_parameter_inputs
 from apb_studio.corpus.tables import read_rows, resolve_file, resolve_secondary_inputs
 from apb_studio.corpus.workflow_cli import WorkflowContext
 from apb_studio.workflows.artifacts import representation
@@ -21,6 +21,8 @@ EXTENSIONS = {
     "msmu": ".h5mu",
     "prolfqua": ".h5ad",
     "proteopy": ".h5ad",
+    "proteopy_ion": ".h5ad",
+    "qfeatures": ".h5mu",
 }
 """The file each target's tool opens, as apb-export's export rules declare it."""
 
@@ -50,7 +52,7 @@ def export_step(
     source = resolve_file(context.data_root, dataset.input_file)
     secondary_inputs = resolve_secondary_inputs(context.data_root, dataset.input_file)
     vendor_source = source.parent if secondary_inputs else source
-    parameters = required_parameter_inputs(context.data_root, dataset)
+    parameters = optional_parameter_inputs(context.data_root, dataset)
     output = context.output_dir / f"{target}{EXTENSIONS[target]}"
     return StepSpec(
         name=f"export-{target}",

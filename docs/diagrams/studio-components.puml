@@ -1,0 +1,39 @@
+@startuml studio-components
+hide stereotype
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam ArrowColor #37516B
+skinparam nodesep 20
+skinparam ranksep 30
+skinparam rectangle {
+  BackgroundColor #EEF5FB
+  BorderColor #527797
+  RoundCorner 12
+}
+skinparam folder {
+  BackgroundColor #FFF5DE
+  BorderColor #90713D
+}
+
+rectangle "ProteoBench and Zenodo" as Sources
+rectangle "Fixture Manager\nfixture download" as Fixture
+folder "Fixture store\nVendor files, downloads.csv" as Inputs
+folder "Corpus and workflow tables\nDataset keys, optional resources" as Tables
+rectangle "Corpus Runner\ncorpus run → Snakemake" as Run
+rectangle "Workflow process\nPlans and records steps" as Workflow
+rectangle "APB command-line tools" as Tools
+folder "Run store\nSnapshots, reports, APB results" as Outputs
+rectangle "Corpus viewer\nBrowser" as Viewer
+
+Sources -right-> Fixture : downloads
+Fixture -down-> Inputs : writes
+Inputs -down-> Run : resolves dataset keys
+Tables -down-> Run : selects inputs and resources
+Run -down-> Workflow : one job per dataset
+Workflow -right-> Tools : invokes
+Run -right-> Outputs : snapshots and indexes
+Workflow -down-> Outputs : reports
+Tools -down-> Outputs : scientific artifacts
+Outputs -down-> Viewer : /data/
+Inputs -[dashed]-> Viewer : /fixtures/
+@enduml

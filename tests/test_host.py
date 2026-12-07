@@ -1,0 +1,78 @@
+"""studio-host: the shell line run on the Docker host and the host folder ``install`` writes."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from apb_studio.host import cli
+
+
+def test_docker_run_mounts_the_host_folder_and_quotes_arguments(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("STUDIO_HOST", "user@docker-host")
+    monkeypatch.setenv("STUDIO_HOST_ROOT", "/srv/studio")
+
+    line = cli._docker_run("apb-studio:current", ["corpus", "run", "routine", "a b"])
+
+    assert line == (
+        'docker run --rm --init --user "$(id -u):$(id -g)" '
+        "-v /srv/studio:/data apb-studio:current corpus run routine 'a b'"
+    )
+    assert cli._ssh("docker load") == ["ssh", "user@docker-host", "docker load"]
+
+
+def test_host_commands_need_the_host_from_the_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("STUDIO_HOST", raising=False)
+
+    with pytest.raises(SystemExit, match="Set STUDIO_HOST"):
+        cli._ssh("docker load")
+
+
+def test_install_replaces_deployed_files_and_keeps_runs_and_fixtures(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = tmp_path / "source"
+    for name in ("corpuses", "workflow_tables"):
+        (source / name).mkdir(parents=True)
+        (source / name / "new.csv").write_text("dataset,note\n")
+    viewer = tmp_path / "web"
+    viewer.mkdir()
+    (viewer / "index.html").write_text("<html></html>")
+    root = tmp_path / "data"
+    (root / "viewer").mkdir(parents=True)
+    (root / "viewer" / "stale.js").write_text("")
+    (root / "apb_outputs").mkdir()
+    (root / "apb_outputs" / "index.json").write_text("{}")
+    monkeypatch.setattr(cli, "CONTAINER_ROOT", root)
+    monkeypatch.setattr(cli, "SOURCE", source)
+    monkeypatch.setattr(cli, "VIEWER_WEB_ROOT", viewer)
+
+    cli.install()
+
+    assert sorted(path.name for path in (root / "viewer").iterdir()) == ["index.html"]
+    assert (root / "corpuses" / "new.csv").is_file()
+    assert (root / "workflow_tables" / "new.csv").is_file()
+    assert (root / "apb_outputs" / "index.json").read_text() == "{}"
+    assert (root / "test_data_download").is_dir()
+    settings = json.loads((root / "config" / "apb-studio" / "settings.json").read_text())
+    assert settings["test_data_root"] == str(root / "test_data_download")
+    assert settings["output_root"] == str(root / "apb_outputs")
+
+
+def test_stage_downloads_each_corpus_once_then_runs_every_site_run_strictly(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[list[str]] = []
+    monkeypatch.setattr(cli, "exec_", calls.append)
+
+    cli.stage()
+
+    corpora = list(dict.fromkeys(run[0] for run in cli.SITE_RUNS))
+    assert calls[: len(corpora)] == [["fixture", "download", corpus] for corpus in corpora]
+    assert calls[len(corpora) :] == [["corpus", "run", *run, "--strict"] for run in cli.SITE_RUNS]

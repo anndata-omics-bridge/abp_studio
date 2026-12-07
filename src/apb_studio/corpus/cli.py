@@ -85,6 +85,7 @@ _EXECUTABLE_OPTIONS = {
     "apb-fasta": ("fasta_executable", "fasta-executable"),
     "apb-proteobench": ("proteobench_executable", "proteobench-executable"),
     "multiqc": ("multiqc_executable", "multiqc-executable"),
+    "apb-pmultiqc": ("pmultiqc_executable", "pmultiqc-executable"),
 }
 
 
@@ -150,6 +151,10 @@ class RunOptions:
     multiqc_executable: Annotated[
         Path | None,
         Parameter(name="--multiqc-executable", help="Override the MultiQC executable"),
+    ] = None
+    pmultiqc_executable: Annotated[
+        Path | None,
+        Parameter(name="--pmultiqc-executable", help="Override the apb-pmultiqc executable"),
     ] = None
     output_root: Annotated[
         Path | None,

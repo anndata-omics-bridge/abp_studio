@@ -1,5 +1,5 @@
 <!-- Managed by agent: keep commands and file references verified -->
-<!-- Last updated: 2026-07-23 | Last verified: 2026-07-23 -->
+<!-- Last updated: 2026-11-29 | Last verified: 2026-11-29 -->
 
 # AGENTS.md - GitHub workflows
 
@@ -18,8 +18,8 @@ Applies to GitHub Actions workflows in this directory.
 ## Setup
 
 GitHub runners install Python through uv and sync only from `uv.lock`. CI and
-security jobs recreate the local sibling workspace by checking out the pinned
-APB revision at `../apb`.
+security jobs recreate the sibling workspace by checking out `apb2` and the other
+APB repositories at their default branch beside `apb_studio`.
 
 ## Build/Tests
 

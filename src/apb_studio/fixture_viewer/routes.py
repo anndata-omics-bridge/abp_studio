@@ -4,10 +4,10 @@
 :mod:`apb_studio.fixture_viewer.server` does nothing but write it, so every routing
 rule, header and refusal is testable without a socket.
 
-Two roots share one origin: the viewer is served from ``/`` and the store from
-``/data/``. Those trees are plain files; a small identity route hashes their configured
-roots so lifecycle commands cannot mistake one viewer for another. ``index.json`` is
-written by :mod:`apb_studio.fixture_index` when a command changes the store.
+The viewer is served from ``/`` and the store from ``/data/``. The ``/config/`` routes
+expose the acquisition TOMLs and corpus selections. A small identity route hashes the viewer
+and store roots so lifecycle commands cannot mistake one viewer for another. ``index.json``
+is written by :mod:`apb_studio.fixture_index` when a command changes the store.
 """
 
 from __future__ import annotations
@@ -22,10 +22,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
+from apb_studio.corpus.config import corpus_dir, corpus_files
 from apb_studio.fixture_store import INDEX_NAME, Store
+from apb_studio.proteobench_config import PACKAGED as PROTEOBENCH_CONFIG
+from apb_studio.zenodo_fixtures import PACKAGED as ZENODO_CONFIG
 
 DATA_PREFIX = "data"
 VIEWER_IDENTITY_PATH = ".well-known/apb-studio-viewer.json"
+_CONFIG_FILES = {path.name: path for path in (PROTEOBENCH_CONFIG, ZENODO_CONFIG)}
 
 _NO_CACHE = ("Cache-Control", "no-store, max-age=0")
 _BINARY_SUFFIXES = {
@@ -175,6 +179,34 @@ def serve_tree(root: Path, relative: str, *, prefix: str, view: bool) -> Respons
     return inline_file(target) if view else _file(target)
 
 
+def _configuration(relative: str, store: Store) -> Response:
+    """Expose the packaged acquisition files and the selected store's corpus CSVs."""
+    if relative in _CONFIG_FILES:
+        return inline_file(_CONFIG_FILES[relative])
+
+    folder, _, filename = relative.partition("/")
+    if folder != "corpuses":
+        return _error(404, "Configuration file not found")
+    root = corpus_dir(store.root).resolve()
+    try:
+        paths = corpus_files(root)
+    except ValueError as error:
+        return _error(400, str(error))
+    files = {
+        f"{name}.csv": path
+        for name, path in paths.items()
+        if path.is_file() and path.is_relative_to(root)
+    }
+    if filename:
+        target = files.get(filename)
+        return inline_file(target) if target is not None else _error(404, "Corpus file not found")
+    links = "".join(
+        f'<li><a href="/config/corpuses/{quote(name)}">{html.escape(name)}</a></li>'
+        for name in files
+    )
+    return _page("Corpus selections", f"<ul>{links}</ul>" if links else "<p>No corpus files.</p>")
+
+
 def viewer_identity(web_root: Path, store: Store) -> bytes:
     """Return a stable identity for one exact viewer and store pairing."""
     payload = {
@@ -200,6 +232,8 @@ def resolve(url_path: str, web_root: Path, store: Store) -> Response:
         return serve_tree(
             store.root, tail, prefix=DATA_PREFIX, view=parse_qs(parsed.query).get("view") == ["1"]
         )
+    if head == "config":
+        return _configuration(tail, store)
     target = _under(web_root, clean)
     if target is None:
         return _error(403, "Path outside the web root")

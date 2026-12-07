@@ -45,7 +45,25 @@ export interface Submission {
   downloaded_on: string
 }
 
-export type GroupField = 'software_name' | 'module' | 'software_version' | 'format' | 'status' | 'downloaded_on'
+export interface FixtureFile {
+  path: string
+  label: string
+  directory?: boolean
+}
+
+export interface ZenodoDataset {
+  key: string
+  record: string
+  name: string
+  module: string
+  software: string
+  version: string
+  status: string
+  files: FixtureFile[]
+}
+
+export type GroupField = 'software_name' | 'module' | 'software_version' | 'format' | 'status' | 'downloaded_on' | 'source'
+export type CountRow = Partial<Record<GroupField, string>>
 export interface Group { field: GroupField; label: string }
 export interface Count { label: string; total: number; downloaded: number }
 export interface Fact { key: string; value: string | number | boolean }

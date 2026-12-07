@@ -1,14 +1,16 @@
-# External datasets
+# Zenodo datasets
 
-Five Zenodo records hold search-engine outputs that ProteoBench submissions do not provide. `config/zenodo.toml` lists the records, their datasets and the files each dataset stores; `fixture download all` acquires all five, and `fixture download NAME` the datasets a corpus lists.
+Open a record to browse and download its files on Zenodo. The Fixture Manager downloads the six records configured in `config/zenodo.toml`. `uv run fixture download all` fetches all configured Zenodo and ProteoBench fixtures. For a smaller download, use the command for the corpus you want. The mzTab test collection is available by manual download.
 
-| Record | Acquire | Corpus | Workflows |
+| Zenodo record | Acquire | Corpus | Workflows |
 | --- | --- | --- | --- |
-| MaxQuant entrapment | `uv run fixture download routine` | none; its folder is a `routine` dataset | any conversion workflow |
-| directLFQ mirror | `uv run fixture download directlfq` | `directlfq` | `convert_no_param` only: no parameter files |
-| MSstats+ DIA reports | `uv run fixture download msstats_plus` | `msstats_plus` | `convert_no_param` only: no parameter files |
-| APB quantification examples | `uv run fixture download apb_examples` | `apb_examples`, also `routine` for MetaMorpheus | conversion; MaxQuant with `mqpar.xml`, MetaMorpheus without search parameters |
-| FragPipe TMT PSMs | `uv run fixture download fragpipe_tmt` | `fragpipe_tmt` | conversion with `fragpipe.workflow`, once apb2 has a FragPipe TMT rule |
+| [MaxQuant entrapment](https://doi.org/10.5281/zenodo.23150735) | `uv run fixture download routine` | `routine` | any conversion workflow |
+| [directLFQ mirror](https://doi.org/10.5281/zenodo.23168773) | `uv run fixture download directlfq` | `directlfq` | `convert_no_param` |
+| [MSstats+ DIA reports](https://doi.org/10.5281/zenodo.23615038) | `uv run fixture download msstats_plus` | `msstats_plus` | `convert_no_param` |
+| [APB quantification examples](https://doi.org/10.5281/zenodo.24418695) | `uv run fixture download apb_examples` | `apb_examples`, also `routine` for MetaMorpheus | conversion with MaxQuant `mqpar.xml` or parameter-free MetaMorpheus input |
+| [FragPipe TMT PSMs](https://doi.org/10.5281/zenodo.15879865) | `uv run fixture download fragpipe_tmt` | `fragpipe_tmt` | conversion with `fragpipe.workflow` once APB2 has a FragPipe TMT rule |
+| [FragPipe TMT outputs from PRIDE](https://doi.org/10.5281/zenodo.24419700) | `uv run fixture download fragpipe_pride` | `fragpipe_pride` | as `fragpipe_tmt`, with `convert_no_param` for inputs without `fragpipe.workflow` |
+| [mzTab and mzTab-M test files](#mztab-and-mztab-m-test-files) | [Browse all 73 datasets on Zenodo](https://zenodo.org/records/24420575#description) | — | integration pending |
 
 ## APB quantitative proteomics example datasets
 
@@ -36,7 +38,72 @@ FragPipe TMT `psm.tsv` files from the prophosqua example archive, version 2, whi
 | `maculins_p2` | 22.0 | 11, TMT16 plex 2 | sample names after `Mapped Proteins` |
 | `qcmini` | 19.0 | 18, TMTpro, Arabidopsis QC | `QCmini_<tag>` after `Quan Usage` |
 
-Limit: no FragPipe 24 `psm.tsv`, whose `Intensity <sample>` / `SNR <sample>` layout has no public example yet.
+## FragPipe TMT outputs from PRIDE
+
+FragPipe TMT search outputs from 17 PRIDE projects (CC0), FragPipe 19.0 to 24.0, collected on 13 November 2026 to cover the `psm.tsv` layouts a FragPipe TMT rule must read. Four sets carry PTM or terminomics data: phospho (PXD068522), O-GlcNAc (PXD073249) and N-terminomics (PXD051470, PXD057760).
+
+- DOI: [10.5281/zenodo.24419700](https://doi.org/10.5281/zenodo.24419700), CC0
+- Record: 19 zips, one per deposit; PXD066159 is three experiments on two FragPipe versions, so three zips
+- Zip name: `fragpipe-<version>_<TMT>-<data type>_pride-<accession>[-<experiment>]`, holding `<name>/` with the PRIDE files unchanged plus `provenance.json`
+- Studio: one dataset per `psm.tsv`, 37 in all, named `<zip name>[_<psm label>]`; each stores its psm table, workflow and annotation under PRIDE names; ion, peptide and protein tables, logs and FASTA stay in the zip
+- Staging: `zenodo_staging/fragpipe_pride/`; `DESCRIPTION.md` there describes every zip; `prepare.py` packed them, `deposit.py` uploads, `studio_config.py` writes this record's `zenodo.toml` block and `corpuses/fragpipe_pride.csv`
+
+| Zip | FragPipe | TMT | Data type | psm tables | Workflow |
+| --- | --- | --- | --- | --- | --- |
+| `fragpipe-19.0_tmtpro16-chemoproteomics_pride-PXD085647` | 19.0 | TMTpro 16 | chemoproteomics | 1 | yes |
+| `fragpipe-20.0_tmt10-tpp-nterm_pride-PXD057760` | 20.0 | TMT 10 | thermal proteome profiling, whole proteome and TAILS N-terminome | 4 | yes |
+| `fragpipe-21.0_tmtpro16-proteome_pride-PXD080009` | 21.0 | TMTpro 16 | proteome | 1 | – |
+| `fragpipe-21.1_tmtpro16-nterm_pride-PXD051470` | 21.1 | TMTpro 16 | N-terminomics | 1 | yes |
+| `fragpipe-21.1_tmtpro16-proximity_pride-PXD066159-P3190` | 21.1 | TMTpro 16 | proximity labelling (BioID) | 1 | yes |
+| `fragpipe-21.1_tmt10-proximity_pride-PXD066159-P3754` | 21.1 | TMT 10 | proximity labelling (BioID) | 1 | yes |
+| `fragpipe-21.1_tmtpro16-proximity_pride-PXD072359` | 21.1 | TMTpro 16 | proximity labelling (BioID2) | 4 | yes |
+| `fragpipe-22.0_tmt6-proteome_pride-PXD066092` | 22.0 | TMT 6 | proteome | 2 | – |
+| `fragpipe-22.0_tmt10-proteome_pride-PXD086067` | 22.0 | TMT 10 | proteome | 1 | yes |
+| `fragpipe-22.1-build02_tmt6-proximity_pride-PXD066159-P3872` | 22.1-build02 | TMT 6 | proximity labelling (BioID) | 1 | yes |
+| `fragpipe-22.1-build02_tmtpro16-proteome_pride-PXD073713` | 22.1-build02 | TMTpro 16 | proteome | 2 | yes |
+| `fragpipe-23.0_tmtpro16-phospho_pride-PXD068522` | 23.0 | TMTpro 16 | phosphoproteomics (pY and pST enrichments) | 2 | – |
+| `fragpipe-23.0_tmt10-proteome_pride-PXD073367` | 23.0 | TMT 10 | proteome | 1 | – |
+| `fragpipe-23.0_tmtpro16-psilac_pride-PXD073468` | 23.0 | TMTpro 16 | dynamic SILAC with TMT | 2 | – |
+| `fragpipe-23.0_tmtpro16-interactome_pride-PXD076034` | 23.0 | TMTpro 16 | interactome (affinity purification) | 1 | yes |
+| `fragpipe-24.0_tmt6-oglcnac_pride-PXD073249` | 24.0 | TMT 6 | O-GlcNAc glycoproteomics | 1 | – |
+| `fragpipe-24.0_tmtpro16-proteome_pride-PXD083454` | 24.0 | TMTpro 16 | proteome | 1 | yes |
+| `fragpipe-unknown_tmt6-apms_pride-PXD028110` | unknown | TMT 6 | affinity purification (AP-MS) | 8 | – |
+| `fragpipe-unknown_tmt10-proximity_pride-PXD033764` | unknown | TMT 10 | proximity labelling (APEX2, HRP) | 2 | – |
+
+`psm.tsv` layouts; the channel columns follow the TMT extraction tool and input format, not only the FragPipe version:
+
+| Layout | Channel columns | Seen with |
+| --- | --- | --- |
+| A0 | bare names after `Is Used`, `Purity`; `PeptideProphet Probability` | FragPipe 17 or older (inferred) |
+| A | bare names after `Quan Usage` | Philosopher extraction, 19.0–22.1 |
+| A′ | `Intensity <sample>` after `Quan Usage`; `Qvalue`, `Is Decoy`, `Is Contaminant` | Philosopher extraction, 23.0–24.0 |
+| B | bare names after `Mapped Proteins`, no `Quan Usage` | IonQuant extraction, 21.0–22.0 |
+| C | `Intensity <sample>`, `Resolution <sample>`, `SNR <sample>`, trace columns | IonQuant on Thermo raw, 23+ |
+| C′ | `Intensity <sample>` only, trace columns | 22.1–24.0, mzML input among others |
+
+In every layout the bare `Intensity` column is the MS1 precursor intensity, not a channel.
+
+Limits for APB:
+
+- No workflow file in 8 zips (19 datasets): those run only with `convert_no_param`
+- PXD083454's `24.0-build27` workflow lacks the version line; its log names 24.0
+- Not mirrored: 12 MassIVE and 1 jPOST FragPipe sets, 10.7 GB, whose licences are unchecked
+
+## mzTab and mzTab-M test files
+
+The collection contains 73 datasets and 164 files from public repositories, covering proteomics mzTab and metabolomics mzTab-M. The record description lists every dataset with its source, producer version, and licence. Browse the [full dataset inventory on Zenodo](https://zenodo.org/records/24420575#description) or download the [inventory as Markdown](https://zenodo.org/records/24420575/files/DESCRIPTION.md?download=1).
+
+Each archive groups files by producer, version, and dataset. Its `datasets.tsv` records provenance and its `files.tsv` lists individual files, sizes, and SHA-256 checksums. Download the archives directly from Zenodo while Studio integration is pending.
+
+| Zip | Content | Datasets | Files | Size |
+| --- | --- | --- | --- | --- |
+| [mztab.zip](https://zenodo.org/records/24420575/files/mztab.zip?download=1) | mzTab 1.0 proteomics (PRT, PEP, PSM), pre-1.0 drafts; MaxQuant, OpenMS, Proteome Discoverer, Scaffold, DIA-NN, Mascot, PIA, PRIDE converter and others | 36 | 71 | 223 MB |
+| [mztab-m.zip](https://zenodo.org/records/24420575/files/mztab-m.zip?download=1) | mzTab-M 2.x and mzTab 1.0 with an SML section; MS-DIAL, MZmine, LDA, OpenMS, SIRIUS, MsIO, RmzTabM and others, MTBLS14508 alone 1.46 GB unpacked | 37 | 93 | 600 MB |
+
+Limits:
+
+- Left out: 13 datasets and one file whose source states no licence, mostly from the HUPO-PSI/mzTab repository; they remain in the local collection
+- Wiring it as packed: the Fixture Manager fetches a dataset's zip once per dataset, so 73 datasets from two type-wide zips would download about 30 GB; it needs to fetch each zip once per run first
 
 ## ProteoBench entrapment DIA — MaxQuant 2.8.1.0 related tables
 

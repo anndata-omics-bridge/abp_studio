@@ -4,7 +4,9 @@ import type { Group, GroupField } from '../types.js'
 
 const TABS = [
   ['catalog', 'Submissions'],
+  ['zenodo', 'Zenodo datasets'],
   ['overview', 'Counts'],
+  ['files', 'Files'],
   ['resources', 'Resources'],
   ['storage', 'Storage']
 ] as const
@@ -63,6 +65,7 @@ export class FixtureApp extends LitElement {
         <div data-views="catalog"></div>
         <div data-views="detail" class="detail"></div>
       </div>
+      <div ?hidden=${this.tab !== 'zenodo'}><div data-views="zenodo"></div></div>
       <div ?hidden=${this.tab !== 'overview'}>
         <label class="picker">
           Group by
@@ -78,6 +81,7 @@ export class FixtureApp extends LitElement {
         </label>
         <div data-views="overview"></div>
       </div>
+      <div ?hidden=${this.tab !== 'files'}><div data-views="files"></div></div>
       <div ?hidden=${this.tab !== 'resources'}><div data-views="resources"></div></div>
       <div ?hidden=${this.tab !== 'storage'}><div data-views="storage"></div></div>
     `

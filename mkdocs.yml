@@ -9,14 +9,21 @@ exclude_docs: |
 
 theme:
   name: material
+  features:
+    - content.code.copy
 
 nav:
   - Home: index.md
-  - Install: install.md
-  - Architecture: architecture.md
-  - Adding a workflow: workflows.md
-  - External datasets: datasets.md
-  - Development: development.md
+  - Install and first run: install.md
+  - Run and inspect corpora: corpora.md
+  - Zenodo datasets: datasets.md
+  - Maintainers:
+      - Architecture: architecture.md
+      - Adding a workflow: workflows.md
+      - Workflow reference: workflow-reference.md
+      - Development: development.md
+      - Publish viewers and runs: publishing.md
+      - Run Studio on a Docker host: docker-host.md
 
 markdown_extensions:
   - admonition

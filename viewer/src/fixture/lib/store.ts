@@ -1,4 +1,4 @@
-import type { CsvRow, Fact, StoreIndex, Submission, SubmissionSummary } from '../types.js'
+import type { CsvRow, Fact, FixtureFile, StoreIndex, Submission, SubmissionSummary, ZenodoDataset } from '../types.js'
 
 // JSON contracts are checked once where files enter the viewer. Panels receive
 // concrete store data, while arbitrary submission metadata remains unknown.
@@ -124,14 +124,51 @@ export function joinSubmissions (
   })
 }
 
-export function storageRows (index: StoreIndex | null, downloaded: SubmissionSummary[] = []): Fact[] {
-  if (!index) return [{ key: 'Store', value: 'index.json not available' }]
+function zenodoFiles (row: CsvRow, key: string): FixtureFile[] {
+  if (row.status !== 'ok') return []
+  const paths = new Set([row.input_file_path, ...(row.vendor_parameter_file_paths ?? '').split(';')])
+  const files: FixtureFile[] = []
+  for (const path of paths) {
+    if (!path?.startsWith(`${key}/`)) continue
+    const parts = path.split('/')
+    if (parts.some(part => !part || part === '.' || part === '..')) continue
+    files.push({ path, label: parts.at(-1) ?? path })
+  }
+  if (row.dataset_dir === key || row.input_file_path === key) {
+    files.push({ path: key, label: 'Browse files', directory: true })
+  }
+  return files
+}
+
+export function zenodoDatasets (downloads: CsvRow[]): ZenodoDataset[] {
+  const datasets: ZenodoDataset[] = []
+  for (const row of downloads) {
+    const key = row.dataset ?? ''
+    const match = /^zenodo\/([a-z][a-z0-9_-]*)\/([A-Za-z0-9][A-Za-z0-9_.-]*)$/.exec(key)
+    if (!match) continue
+    const [, record, name] = match
+    datasets.push({
+      key, record, name,
+      module: row.module ?? '',
+      software: row.software_name ?? '',
+      version: row.software_version ?? '',
+      status: row.status || 'unknown',
+      files: zenodoFiles(row, key)
+    })
+  }
+  return datasets
+}
+
+export function storageRows (index: StoreIndex | null, downloaded: SubmissionSummary[] = [], zenodoOnDisk = 0): Fact[] {
+  const zenodoCount = { key: 'Zenodo datasets on disk', value: String(zenodoOnDisk) }
+  if (!index) return [{ key: 'Store', value: 'index.json not available' }, zenodoCount]
   const gb = (bytes: number): string => `${(bytes / 1e9).toFixed(2)} GB`
   const bytes = downloaded.reduce((total, summary) => total + (summary.size_bytes ?? 0), 0)
   return [
     { key: 'Store root', value: index.root ?? '' },
     { key: 'Submissions on disk', value: String(downloaded.length) },
-    { key: 'Vendor tables size', value: gb(bytes) },
+    zenodoCount,
+    { key: 'ProteoBench vendor tables size', value: gb(bytes) },
     { key: 'Metadata size', value: gb(index.bytes?.metadata ?? 0) },
     { key: 'FASTA files', value: (index.fasta ?? []).join(', ') || 'none' },
     { key: 'FASTA size', value: gb(index.bytes?.fasta ?? 0) },
