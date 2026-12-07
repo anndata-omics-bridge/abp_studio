@@ -1,8 +1,6 @@
-"""ProteoPy's AnnData: APB2's peptidoform_ion level, then its protein level.
-
-apb-export converts and exports in one call, from its own environment. Both files go into the
-dataset's output folder. The ion export runs first: ion-only vendors have no protein level, so
-their protein export fails, and a failed step skips the steps after it.
+"""ProteoPy's AnnData: one apb-export call writes ``proteopy.h5ads``, one ``.h5ad`` per level
+the input has, ``protein.h5ad`` and ``peptide.h5ad`` (APB2's peptidoform_ion level); an ion-only
+input gets the peptide file alone.
 """
 
 from __future__ import annotations
@@ -17,8 +15,8 @@ PARAMETER_INPUTS = optional_parameter_inputs
 
 
 def steps(context: WorkflowContext) -> list[StepSpec]:
-    """Two exports of the dataset for ProteoPy: ions, then proteins."""
-    return [export_step(context, "proteopy_ion"), export_step(context, "proteopy")]
+    """One export of the dataset for ProteoPy, every level it has."""
+    return [export_step(context, "proteopy")]
 
 
 if __name__ == "__main__":

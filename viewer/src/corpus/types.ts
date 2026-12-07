@@ -79,6 +79,8 @@ export interface DatasetRow extends ReportLink {
   output_file_parent: string
   output_file_size_bytes: number | null
   output_file_format: StorageFormat | null
+  /** Every scientific file the succeeded steps wrote, in step order; output_file is the last. */
+  output_files: Artifact[]
   ion_variables: number | null
   status: Status
   runtime_seconds: number | null

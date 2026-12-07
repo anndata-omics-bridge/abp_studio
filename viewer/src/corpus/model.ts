@@ -38,8 +38,12 @@ function observedOutputs (record: DatasetReport | null | undefined): Artifact[] 
     : [])
 }
 
+function scientificOutputs (outputs: Artifact[]): Artifact[] {
+  return outputs.filter(artifact => SCIENTIFIC_OUTPUT_ROLES.has(artifact.role))
+}
+
 function finalScientificOutput (outputs: Artifact[]): Artifact | undefined {
-  return outputs.filter(artifact => SCIENTIFIC_OUTPUT_ROLES.has(artifact.role)).at(-1)
+  return scientificOutputs(outputs).at(-1)
 }
 
 function finalObservedOutput (record: DatasetReport | null | undefined): Artifact | undefined {
@@ -72,6 +76,7 @@ export function datasetRows (manifest: RunManifest, corpus: CsvRows, inputMetada
     const live = progress.get(link.progress)
     const record = final ?? live
     const output = finalObservedOutput(record)
+    const scientific = scientificOutputs(observedOutputs(record))
     const ionVariables = finalIonVariables(record, representationFiles)
     let status = record?.status ?? 'pending'
     if (!final && ['running', 'pending'].includes(status) &&
@@ -88,6 +93,7 @@ export function datasetRows (manifest: RunManifest, corpus: CsvRows, inputMetada
       output_file_parent: output?.path?.split('/').at(-2) ?? '',
       output_file_size_bytes: output?.size_bytes ?? null,
       output_file_format: output?.format ?? null,
+      output_files: scientific.length ? scientific : output ? [output] : [],
       ion_variables: ionVariables,
       status,
       runtime_seconds: record?.runtime_seconds ?? null,

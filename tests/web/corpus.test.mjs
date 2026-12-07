@@ -55,6 +55,22 @@ test('dataset rows expose the final output while the banner owns the step sequen
   assert.deepEqual(workflowSteps(rows), ['convert', 'aggregate'])
 })
 
+test('dataset rows list every scientific output of the succeeded steps', () => {
+  const link = { input_file: 'submissions/hash/input.csv', path: 'report', progress: 'progress' }
+  const step = (name, file, status = 'succeeded') => ({ name, status, outputs: [
+    { role: 'export', path: `/artifacts/hash/${file}`, size_bytes: status === 'succeeded' ? 100 : null },
+    { role: 'representation', path: `/artifacts/hash/${file}.apb.json`, size_bytes: status === 'succeeded' ? 10 : null }
+  ] })
+  const rowFor = record => datasetRows({ reports: [link] }, [], [], new Map([['report', record]]), new Map(), null)[0]
+
+  const both = rowFor({ steps: [step('convert', 'converted.h5mu'), step('aggregate', 'aggregated.h5mu')] })
+  assert.deepEqual(both.output_files.map(output => output.path), ['/artifacts/hash/converted.h5mu', '/artifacts/hash/aggregated.h5mu'])
+  assert.equal(both.output_file_name, 'aggregated.h5mu')
+
+  const ionOnly = rowFor({ status: 'failed', steps: [step('convert', 'converted.h5mu'), step('aggregate', 'aggregated.h5mu', 'failed')] })
+  assert.deepEqual(ionOnly.output_files.map(output => output.path), ['/artifacts/hash/converted.h5mu'])
+})
+
 test('dataset output ignores phantom artifacts from failed and skipped steps', () => {
   const link = { input_file: 'submissions/hash/input.csv', path: 'report', progress: 'progress' }
   const record = { status: 'failed', steps: [
@@ -759,7 +775,7 @@ test('dataset table stays compact while show more exposes every artifact and the
   assert.match(detail, /renderAnnotationAnnData/)
   assert.match(detail, /representationArtifacts/)
   assert.match(detail, /preferredLoadedRepresentation\(row, loaded\)/)
-  assert.match(detail, /artifactAttemptStorePath\(runPath\(\), row\.output_dir, row\.output_file\)/)
+  assert.match(detail, /for \(const output of row\.output_files\)[\s\S]*artifactAttemptStorePath\(runPath\(\), row\.output_dir, output\.path\)/)
   assert.match(detail, /if \(!changed\) return/)
   assert.doesNotMatch(detail, /if \(!changed\) \{[\s\S]*renderDatasetFiles/)
   assert.match(detail, /button\.addEventListener\('click',[\s\S]*void show\(rowForCell\(cell\), true\)/)

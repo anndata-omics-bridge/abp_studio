@@ -20,11 +20,11 @@ EXTENSIONS = {
     "alphapepttools": ".h5mu",
     "msmu": ".h5mu",
     "prolfqua": ".h5ad",
-    "proteopy": ".h5ad",
-    "proteopy_ion": ".h5ad",
+    "proteopy": ".h5ads",
     "qfeatures": ".h5mu",
 }
-"""The file each target's tool opens, as apb-export's export rules declare it."""
+"""The file each target's tool opens, as apb-export's export rules declare it; ``.h5ads`` is a
+folder of one ``.h5ad`` per level the input has, each with its sidecar inside."""
 
 
 def _module_file(context: WorkflowContext, column: str) -> Path | None:
@@ -72,5 +72,8 @@ def export_step(
             *[Artifact(role="vendor_parameter_file", path=path) for path in parameters],
             *([Artifact(role="fasta", path=fasta)] if fasta is not None else []),
         ],
-        outputs=[Artifact(role="export", path=output), representation(output)],
+        outputs=[
+            Artifact(role="export", path=output),
+            *([] if output.suffix == ".h5ads" else [representation(output)]),
+        ],
     )

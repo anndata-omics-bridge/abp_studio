@@ -2003,8 +2003,8 @@ def test_export_workflows_call_apb_export_from_its_own_environment(
     assert step.outputs == [Artifact(role="export", path=output), sidecar]
 
 
-def test_proteopy_export_writes_ions_then_proteins_into_one_folder(tmp_path: Path) -> None:
-    """Ions first: an ion-only vendor fails the protein export, which skips later steps."""
+def test_proteopy_export_writes_one_folder_of_the_levels_present(tmp_path: Path) -> None:
+    """One call: the folder holds a file per level the input has, each with its sidecar."""
     context = WorkflowContext(
         corpus=tmp_path / "corpus.csv",
         data_root=tmp_path,
@@ -2014,15 +2014,12 @@ def test_proteopy_export_writes_ions_then_proteins_into_one_folder(tmp_path: Pat
         tools={"apb-export": tmp_path / "apb-export"},
     )
 
-    ions, proteins = proteopy_steps(context)
+    (step,) = proteopy_steps(context)
 
     assert workflow_tools("export_proteopy") == ("apb-export",)
-    assert [ions.command[1], proteins.command[1]] == ["proteopy_ion", "proteopy"]
-    for step, name in ((ions, "proteopy_ion.h5ad"), (proteins, "proteopy.h5ad")):
-        output = context.output_dir / name
-        assert step.command[3] == str(output)
-        sidecar = Artifact(role="representation", path=output.with_name(f"{name}.apb.json"))
-        assert step.outputs == [Artifact(role="export", path=output), sidecar]
+    output = context.output_dir / "proteopy.h5ads"
+    assert (step.command[1], step.command[3]) == ("proteopy", str(output))
+    assert step.outputs == [Artifact(role="export", path=output)]
 
 
 @pytest.mark.parametrize("target", ["alphapepttools", "msmu", "prolfqua", "proteopy", "qfeatures"])

@@ -22,7 +22,7 @@ function dataset (software, status = 'succeeded') {
     module: 'dda', software_name: software, status,
     dataset: software, output_dir: `artifacts/${software}`, path: `${software}.json`,
     progress: `${software}.progress.json`, output_file: '', output_file_name: '',
-    output_file_parent: '', output_file_size_bytes: null, output_file_format: null,
+    output_file_parent: '', output_file_size_bytes: null, output_file_format: null, output_files: [],
     runtime_seconds: 2, peak_memory_bytes: 1024, ion_variables: null,
     record: { status, steps: [{ name: 'convert', status, runtime_seconds: 2, outputs: [] }] }
   }

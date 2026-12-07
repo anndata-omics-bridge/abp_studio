@@ -23,7 +23,7 @@ The staging script runs the following combinations. Its pMultiQC run uses the re
 | routine | routine_pb, problems | proteobench_run | hdf5 | `.h5mu` |
 | routine | problems | convert | hdf5 | `.h5mu` |
 | exports | routine, problems | export_msmu, export_alphapepttools | hdf5 | `.h5mu` |
-| exports | routine, problems | export_prolfqua, export_proteopy | hdf5 | `.h5ad` |
+| exports | routine, problems | export_prolfqua, export_proteopy | hdf5 | `.h5ad`; `.h5ads` folder (export_proteopy) |
 | conversion | directlfq | convert_no_param | hdf5 | `.h5mu` |
 | conversion | proteobench | convert_peptidoform_ion | hdf5 | `.h5ad` |
 | scoring | proteobench | proteobench_pmultiqc | hdf5 | `.h5ad` |

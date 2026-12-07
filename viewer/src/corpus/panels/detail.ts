@@ -384,16 +384,19 @@ export function createDetailPanel (app: CorpusApp, readRepresentation: (path: st
           field: 'output_file_name',
           formatter: cell => {
             const row = rowForCell(cell)
-            return fileCell(
-              row.output_file,
-              row.output_file_name,
-              row.output_file_parent,
-              row.output_file_size_bytes,
-              row.output_file
-                ? fileUrl(artifactAttemptStorePath(runPath(), row.output_dir, row.output_file))
-                : '',
-              { directory: true }
-            )
+            if (!row.output_files.length) return '—'
+            const host = document.createElement('div')
+            for (const output of row.output_files) {
+              host.append(fileCell(
+                output.path,
+                output.path.split('/').at(-1) ?? output.path,
+                output.path.split('/').at(-2) ?? '',
+                output.size_bytes,
+                fileUrl(artifactAttemptStorePath(runPath(), row.output_dir, output.path)),
+                { directory: true }
+              ))
+            }
+            return host
           },
           minWidth: 240
         },
