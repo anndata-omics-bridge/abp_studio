@@ -37,9 +37,9 @@ caffeinate -dimsu uv run studio-host stage
 ```
 
 - Downloads each corpus the site uses into the host's fixture store; stored files are skipped and interrupted downloads resume
-- Then runs every site run in order, each with `--strict`. The list is `SITE_RUNS` in `apb_studio/host/cli.py`
+- Then runs every site run in order, each with `--cores 20 --strict`. The list is `SITE_RUNS` in `apb_studio/host/cli.py`
 - Every run replaces its previous results
-- Takes hours: the manuscript runs use one core, and `proteobench` scores every ProteoBench submission. The loop runs on your machine, so keep it awake (`caffeinate` on macOS)
+- Takes hours: `proteobench` scores every ProteoBench submission. The loop runs on your machine, so keep it awake (`caffeinate` on macOS)
 
 ## 3. Run one command
 

@@ -39,12 +39,12 @@ SITE_RUNS: tuple[tuple[str, ...], ...] = (
     ("routine", "convert", "--format", "duckdb"),
     ("routine", "convert", "--format", "parquet"),
     ("problems", "convert"),
-    # manuscript Figure 5: one dataset at a time
-    ("proteobench_f3", "convert_peptidoform_ion", "--cores", "1"),
-    ("proteobench_f3", "convert", "--cores", "1"),
-    ("large_inputs", "convert_no_param", "--cores", "1"),
-    ("large_inputs", "convert_no_param", "--format", "duckdb", "--cores", "1"),
-    ("large_inputs", "convert_no_param", "--format", "parquet", "--cores", "1"),
+    # manuscript Figure 5 corpora; its timings come from one-core runs elsewhere
+    ("proteobench_f3", "convert_peptidoform_ion"),
+    ("proteobench_f3", "convert"),
+    ("large_inputs", "convert_no_param"),
+    ("large_inputs", "convert_no_param", "--format", "duckdb"),
+    ("large_inputs", "convert_no_param", "--format", "parquet"),
     # apb-export targets, for their tools' users
     ("routine", "export_qfeatures"),
     ("routine", "export_msmu"),
@@ -56,6 +56,8 @@ SITE_RUNS: tuple[tuple[str, ...], ...] = (
     ("proteobench", "proteobench_pmultiqc"),
 )
 """Every run the public site shows, as ``corpus run`` arguments, each with ``--strict``."""
+STAGE_CORES = "20"
+"""Parallel Snakemake jobs per site run; the host has the cores and memory for it."""
 
 app = App(name="studio-host", help="Build, deploy and run APB Studio on a Docker host.")
 
@@ -157,7 +159,7 @@ def stage() -> None:
     for corpus in dict.fromkeys(run[0] for run in SITE_RUNS):
         exec_(["fixture", "download", corpus])
     for run in SITE_RUNS:
-        exec_(["corpus", "run", *run, "--strict"])
+        exec_(["corpus", "run", *run, "--cores", STAGE_CORES, "--strict"])
 
 
 @app.command

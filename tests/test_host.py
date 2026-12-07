@@ -75,4 +75,6 @@ def test_stage_downloads_each_corpus_once_then_runs_every_site_run_strictly(
 
     corpora = list(dict.fromkeys(run[0] for run in cli.SITE_RUNS))
     assert calls[: len(corpora)] == [["fixture", "download", corpus] for corpus in corpora]
-    assert calls[len(corpora) :] == [["corpus", "run", *run, "--strict"] for run in cli.SITE_RUNS]
+    assert calls[len(corpora) :] == [
+        ["corpus", "run", *run, "--cores", cli.STAGE_CORES, "--strict"] for run in cli.SITE_RUNS
+    ]
