@@ -58,7 +58,7 @@ uv run studio-host exec corpus configure
 | Folder | Content | Serve at |
 | --- | --- | --- |
 | `viewer/` | Corpus viewer | `/` |
-| `apb_outputs/` | Runs and their index | `/data/` |
+| `apb_outputs/corpus/` | Runs and their index | `/data/` |
 | `test_data_download/` | Fixture store | `/fixtures/` |
 | `corpuses/`, `workflow_tables/` | Copied from the image at deploy | not served |
 | `config/` | Studio settings for the container | not served |

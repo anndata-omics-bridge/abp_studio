@@ -10,8 +10,19 @@ from contextlib import contextmanager
 from pathlib import Path
 
 
+def _new_file_mode() -> int:
+    """The mode ``open()`` gives a new file under the process umask, e.g. 0o644 under 022."""
+    umask = os.umask(0)
+    os.umask(umask)
+    return 0o666 & ~umask
+
+
 def atomic_write_text(path: Path, text: str) -> None:
-    """Atomically replace ``path`` when its UTF-8 text changed."""
+    """Atomically replace ``path`` when its UTF-8 text changed.
+
+    The file keeps its mode, and a new file gets the mode ``open()`` would give it, not
+    the owner-only mode of ``mkstemp``: a file server running as another user reads it.
+    """
     target = path.expanduser().resolve()
     target.parent.mkdir(parents=True, exist_ok=True)
     if target.is_file() and target.read_bytes() == text.encode():
@@ -23,8 +34,8 @@ def atomic_write_text(path: Path, text: str) -> None:
     temporary = Path(temporary_name)
     try:
         with os.fdopen(descriptor, "w", encoding="utf-8", newline="") as stream:
-            if target.exists():
-                os.fchmod(stream.fileno(), stat.S_IMODE(target.stat().st_mode))
+            mode = stat.S_IMODE(target.stat().st_mode) if target.exists() else _new_file_mode()
+            os.fchmod(stream.fileno(), mode)
             stream.write(text)
             stream.flush()
             os.fsync(stream.fileno())

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -144,6 +145,15 @@ def test_atomic_write_preserves_mode_and_cleans_failed_temporary(
     with pytest.raises(OSError, match="replace failed"):
         disk.atomic_write_text(target, "broken")
     assert not list(tmp_path.glob(".state.json.*"))
+
+
+def test_atomic_write_gives_a_new_file_the_umask_mode(tmp_path: Path) -> None:
+    previous = os.umask(0o022)
+    try:
+        disk.atomic_write_text(tmp_path / "run.json", "{}")
+    finally:
+        os.umask(previous)
+    assert (tmp_path / "run.json").stat().st_mode & 0o777 == 0o644
 
 
 def test_windows_lock_branch_uses_one_byte_lock(

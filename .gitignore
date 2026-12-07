@@ -28,3 +28,7 @@ build/
 # viewer development; runtime bundles are packaged under src/
 /viewer/node_modules/
 /viewer/dist/
+
+# local working folders: Zenodo deposit staging and PRIDE surveys, data not code
+/zenodo_staging/
+/dataset_surveys/
