@@ -14,6 +14,7 @@ import os
 import shlex
 import shutil
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
@@ -42,9 +43,6 @@ SITE_RUNS: tuple[tuple[str, ...], ...] = (
     # manuscript Figure 5 corpora; its timings come from one-core runs elsewhere
     ("proteobench_f3", "convert_peptidoform_ion"),
     ("proteobench_f3", "convert"),
-    ("large_inputs", "convert_no_param"),
-    ("large_inputs", "convert_no_param", "--format", "duckdb"),
-    ("large_inputs", "convert_no_param", "--format", "parquet"),
     # apb-export targets, for their tools' users
     ("routine", "export_qfeatures"),
     ("routine", "export_msmu"),
@@ -52,12 +50,17 @@ SITE_RUNS: tuple[tuple[str, ...], ...] = (
     ("routine", "export_prolfqua"),
     ("routine", "export_proteopy"),
     ("routine", "export_qpx_pmultiqc"),
+    # large inputs: one 11 GB DIA-NN report takes about half an hour per format
+    ("large_inputs", "convert_no_param"),
+    ("large_inputs", "convert_no_param", "--format", "duckdb"),
+    ("large_inputs", "convert_no_param", "--format", "parquet"),
     # ProteoBench scoring and pMultiQC: the ProteoBench submissions of proteobench_f3
     ("proteobench", "proteobench_pmultiqc"),
 )
 """Every run the public site shows, as ``corpus run`` arguments, each with ``--strict``."""
 STAGE_CORES = "20"
-"""Parallel Snakemake jobs per site run; the host has the cores and memory for it."""
+"""Parallel Snakemake jobs per site run; all site runs run at once, and the host has the
+cores and memory for it."""
 
 app = App(name="studio-host", help="Build, deploy and run APB Studio on a Docker host.")
 
@@ -152,14 +155,22 @@ def exec_(
 
 @app.command
 def stage() -> None:
-    """Download each corpus the site shows on the host, then run every site run there.
+    """Download each corpus the site shows on the host, then run every site run there at once.
 
-    A failed dataset is a report and the next run goes on; a failed command stops the stage.
+    The runs are independent, each its own Snakemake process and run folder, so a slow run
+    holds up no other. A failed dataset is a report; a failed command fails the stage once
+    every run has ended.
     """
     for corpus in dict.fromkeys(run[0] for run in SITE_RUNS):
         exec_(["fixture", "download", corpus])
-    for run in SITE_RUNS:
-        exec_(["corpus", "run", *run, "--cores", STAGE_CORES, "--strict"])
+    with ThreadPoolExecutor(max_workers=len(SITE_RUNS)) as pool:
+        futures = {
+            pool.submit(exec_, ["corpus", "run", *run, "--cores", STAGE_CORES, "--strict"]): run
+            for run in SITE_RUNS
+        }
+    failed = [" ".join(run) for future, run in futures.items() if future.exception()]
+    if failed:
+        raise SystemExit(f"Site runs failed: {'; '.join(failed)}")
 
 
 @app.command

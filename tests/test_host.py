@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -75,6 +76,22 @@ def test_stage_downloads_each_corpus_once_then_runs_every_site_run_strictly(
 
     corpora = list(dict.fromkeys(run[0] for run in cli.SITE_RUNS))
     assert calls[: len(corpora)] == [["fixture", "download", corpus] for corpus in corpora]
-    assert calls[len(corpora) :] == [
+    assert sorted(calls[len(corpora) :]) == sorted(
         ["corpus", "run", *run, "--cores", cli.STAGE_CORES, "--strict"] for run in cli.SITE_RUNS
-    ]
+    )
+
+
+def test_stage_runs_every_site_run_even_when_one_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[list[str]] = []
+
+    def exec_(arguments: list[str]) -> None:
+        calls.append(arguments)
+        if arguments[:4] == ["corpus", "run", "routine", "convert"]:
+            raise subprocess.CalledProcessError(1, arguments)
+
+    monkeypatch.setattr(cli, "exec_", exec_)
+
+    with pytest.raises(SystemExit, match="routine convert"):
+        cli.stage()
+
+    assert sum(call[:2] == ["corpus", "run"] for call in calls) == len(cli.SITE_RUNS)
