@@ -95,6 +95,39 @@ def test_the_comparison_joins_on_the_stripped_key() -> None:
     assert [column.column for column in result.columns] == ["log2_A_vs_B"], "species is text"
 
 
+def test_a_column_differing_by_one_value_per_species_is_reported_once_per_species() -> None:
+    keys = ["AA/2", "CC/2", "DD/2", "EE/2"]
+    species = ["HUMAN", "HUMAN", "YEAST", "YEAST"]
+    ratio = [0.1, -0.1, 1.2, 0.8]
+    apb = pd.DataFrame({
+        "precursor ion": keys,
+        "species": species,
+        "log2_A_vs_B": ratio,
+        "log2_empirical_median": [0.0, 0.0, 1.0, 1.0],
+        "epsilon_precision_median": [0.1, -0.1, 0.2, -0.2],
+    })
+    proteobench = pd.DataFrame({
+        "precursor ion": keys,
+        "species": species,
+        "log2_A_vs_B": ratio,
+        "log2_empirical_median": [0.0, 0.0, 0.5, 0.5],
+        "epsilon_precision_median": [0.1, -0.1, 0.7, 0.3],
+    })
+
+    result = compare(apb, proteobench, [])
+
+    assert [(column.column, column.differing) for column in result.columns] == [("log2_A_vs_B", 0)]
+    assert [
+        (item.column, item.species, item.compared, item.apb, item.proteobench, item.difference)
+        for item in result.species_differences
+    ] == [
+        ("log2_empirical_median", "HUMAN", 2, 0.0, 0.0, 0.0),
+        ("log2_empirical_median", "YEAST", 2, 1.0, 0.5, 0.5),
+        ("epsilon_precision_median", "HUMAN", 2, 0.0, 0.0, 0.0),
+        ("epsilon_precision_median", "YEAST", 2, 0.0, 0.5, -0.5),
+    ]
+
+
 def test_a_repeated_stripped_key_keeps_its_first_row() -> None:
     apb = pd.DataFrame({"precursor ion": ["AC/2"], "log2_A_vs_B": [1.0]})
     proteobench = pd.DataFrame({

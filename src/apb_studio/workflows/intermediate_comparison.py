@@ -67,9 +67,27 @@ class ColumnDifference(Record):
     precursor_at_max: str | None
 
 
+class SpeciesDifference(Record):
+    """A column whose difference is one value per species, reported once for that species.
+
+    ``log2_empirical_median`` holds one value per species; ``epsilon_precision_median`` subtracts
+    it from every row, so its difference is that one value too.
+    """
+
+    column: str
+    species: str
+    compared: int
+    """The species' shared precursors with a value in both files."""
+    apb: float
+    """The column's median over those precursors: its value, where it holds one per species."""
+    proteobench: float
+    difference: float
+    """APB minus ProteoBench, the same on each of those precursors."""
+
+
 class IntermediateComparison(Record):
     format: Literal["apb-studio-intermediate-comparison"] = "apb-studio-intermediate-comparison"
-    format_version: Literal[1] = 1
+    format_version: Literal[2] = 2
     apb_rows: int
     proteobench_rows: int
     apb_duplicates: int
@@ -86,6 +104,8 @@ class IntermediateComparison(Record):
     species_disagreements: int
     species_disagreement_examples: list[SpeciesDisagreement]
     columns: list[ColumnDifference]
+    """Numeric columns whose difference varies within a species."""
+    species_differences: list[SpeciesDifference]
 
 
 def proteobench_intermediate(context: WorkflowContext) -> Path | None:
@@ -198,6 +218,21 @@ def compare(
     only_proteobench = proteobench_keyed.index.difference(apb_keyed.index)
     disagreements = _species(apb_keyed.loc[shared], proteobench_keyed.loc[shared])
     common = [column for column in proteobench.columns if column in apb.columns and column != KEY]
+    species = (
+        proteobench_keyed.loc[shared, "species"].fillna("").astype(str)
+        if "species" in proteobench.columns
+        else None
+    )
+    columns: list[ColumnDifference] = []
+    species_differences: list[SpeciesDifference] = []
+    for column in common:
+        left = pd.to_numeric(apb_keyed.loc[shared, column], errors="coerce").astype(float)
+        right = pd.to_numeric(proteobench_keyed.loc[shared, column], errors="coerce").astype(float)
+        by_species = _species_differences(column, left, right, species)
+        if by_species:
+            species_differences.extend(by_species)
+        elif (difference := _difference(column, left, right)) is not None:
+            columns.append(difference)
     return IntermediateComparison(
         apb_rows=len(apb),
         proteobench_rows=len(proteobench),
@@ -215,16 +250,8 @@ def compare(
         only_proteobench_examples=sorted(only_proteobench)[:EXAMPLES],
         species_disagreements=len(disagreements),
         species_disagreement_examples=disagreements[:EXAMPLES],
-        columns=[
-            difference
-            for column in common
-            if (
-                difference := _difference(
-                    column, apb_keyed.loc[shared, column], proteobench_keyed.loc[shared, column]
-                )
-            )
-            is not None
-        ],
+        columns=columns,
+        species_differences=species_differences,
     )
 
 
@@ -252,10 +279,40 @@ def _species(apb: pd.DataFrame, proteobench: pd.DataFrame) -> list[SpeciesDisagr
     ]
 
 
-def _difference(column: str, apb: pd.Series, proteobench: pd.Series) -> ColumnDifference | None:
+def _species_differences(
+    column: str, left: pd.Series, right: pd.Series, species: pd.Series | None
+) -> list[SpeciesDifference]:
+    """The column's one difference per species; empty where none differs or one varies."""
+    if species is None:
+        return []
+    both = (left.notna() & right.notna()).to_numpy()
+    gap = (left - right)[both]
+    if (
+        gap.empty
+        or (gap.abs() <= ABSOLUTE_TOLERANCE + RELATIVE_TOLERANCE * right[both].abs()).all()
+    ):
+        return []
+    found: list[SpeciesDifference] = []
+    for name, group in gap.groupby(species[both], sort=True):
+        spread = float(group.max() - group.min())
+        if spread > ABSOLUTE_TOLERANCE + RELATIVE_TOLERANCE * float(group.abs().max()):
+            return []
+        rows = group.index
+        found.append(
+            SpeciesDifference(
+                column=column,
+                species=str(name),
+                compared=len(group),
+                apb=float(left.loc[rows].median()),
+                proteobench=float(right.loc[rows].median()),
+                difference=float(group.median()),
+            )
+        )
+    return found
+
+
+def _difference(column: str, left: pd.Series, right: pd.Series) -> ColumnDifference | None:
     """A numeric column's differences; ``None`` for a column neither file holds numbers in."""
-    left = pd.to_numeric(apb, errors="coerce").astype(float)
-    right = pd.to_numeric(proteobench, errors="coerce").astype(float)
     if left.isna().all() and right.isna().all():
         return None
     both = (left.notna() & right.notna()).to_numpy()

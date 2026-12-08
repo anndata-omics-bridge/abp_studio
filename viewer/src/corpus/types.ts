@@ -369,10 +369,20 @@ export interface ColumnDifference {
   precursor_at_max: string | null
 }
 
+/** A column whose APB − ProteoBench difference is one value per species. */
+export interface SpeciesDifference {
+  column: string
+  species: string
+  compared: number
+  apb: number
+  proteobench: number
+  difference: number
+}
+
 /** One dataset's APB intermediate compared with ProteoBench's, as the comparison step wrote it. */
 export interface IntermediateComparison {
   format: 'apb-studio-intermediate-comparison'
-  format_version: 1
+  format_version: 2
   apb_rows: number
   proteobench_rows: number
   apb_duplicates: number
@@ -388,4 +398,5 @@ export interface IntermediateComparison {
   species_disagreements: number
   species_disagreement_examples: Array<{ precursor: string, apb: string, proteobench: string }>
   columns: ColumnDifference[]
+  species_differences: SpeciesDifference[]
 }
