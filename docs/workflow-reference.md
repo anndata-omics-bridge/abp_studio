@@ -2,7 +2,7 @@
 
 ## Selected combinations
 
-The `routine` inventory covers representative vendor formats, including directory inputs and datasets with multiple input files. The `routine_pb` inventory selects the regular ProteoBench inputs for the single-call `proteobench_run`. The `proteobench_run_vendor` workflow uses `--proteins vendor` to classify species and contaminants from vendor protein assignments.
+The `routine` inventory covers representative vendor formats, including directory inputs and datasets with multiple input files. The `routine_pb` inventory selects the regular ProteoBench inputs for the single-call `proteobench_run`. The `proteobench_run_vendor` workflow uses `--proteins vendor` to classify species and contaminants from vendor protein assignments. Both scoring workflows also write ProteoBench's intermediate, `proteobench-export/result_performance.csv`, for an ion-level module, and a `compare-intermediate` step compares it with ProteoBench's own copy beside the input, writing `intermediate_comparison.json`; the viewer's Intermediate comparison tab shows one line per dataset.
 
 The staging script runs the following combinations. Its pMultiQC run uses the regular `proteobench` inventory. The five additional datasets in the manuscript's `proteobench_f3` conversion corpus lack scoring entries in `workflow_proteobench.csv`. See [Publish viewers and runs](publishing.md#fgcz-corpus-viewer) for the upload procedure.
 

@@ -5,9 +5,9 @@ from __future__ import annotations
 from apb_studio.corpus.models import StepSpec
 from apb_studio.corpus.tables import join_workflow
 from apb_studio.corpus.workflow_cli import WorkflowContext, main
-from apb_studio.workflows.proteobench_scoring import run_quant_step
+from apb_studio.workflows.proteobench_scoring import scoring_steps
 
-WORKFLOW_COLUMNS = ("module", "fasta", "level", "sdrf")
+WORKFLOW_COLUMNS = ("module", "fasta", "level", "sdrf", "result_performance")
 WORKFLOW_TABLE = "workflow_proteobench.csv"
 TOOLS = ("apb-proteobench",)
 
@@ -19,7 +19,7 @@ def steps(context: WorkflowContext) -> list[StepSpec]:
     workflow = join_workflow(context.dataset.model_dump(), context.workflow_table, on=("module",))
     if tuple(workflow) != WORKFLOW_COLUMNS:
         raise ValueError(f"{context.workflow_table} must have exactly {','.join(WORKFLOW_COLUMNS)}")
-    return [run_quant_step(context, workflow["fasta"])]
+    return scoring_steps(context, workflow)
 
 
 if __name__ == "__main__":

@@ -359,3 +359,33 @@ export interface ResultStructure {
   relations: FeatureRelation[]
 }
 export type StructureView = AnnDataStructure | MuDataStructure | ResultStructure
+
+export interface ColumnDifference {
+  column: string
+  compared: number
+  differing: number
+  median_abs_difference: number | null
+  max_abs_difference: number | null
+  precursor_at_max: string | null
+}
+
+/** One dataset's APB intermediate compared with ProteoBench's, as the comparison step wrote it. */
+export interface IntermediateComparison {
+  format: 'apb-studio-intermediate-comparison'
+  format_version: 1
+  apb_rows: number
+  proteobench_rows: number
+  apb_duplicates: number
+  proteobench_duplicates: number
+  columns_only_apb: string[]
+  columns_only_proteobench: string[]
+  fixed_modifications: string[]
+  shared: number
+  only_apb: number
+  only_proteobench: number
+  only_apb_examples: string[]
+  only_proteobench_examples: string[]
+  species_disagreements: number
+  species_disagreement_examples: Array<{ precursor: string, apb: string, proteobench: string }>
+  columns: ColumnDifference[]
+}

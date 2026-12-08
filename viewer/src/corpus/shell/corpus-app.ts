@@ -7,7 +7,7 @@ import {
 import type { RunFilters, DatasetFilters } from '../filters.js'
 
 export type MainTab = 'runs' | 'insights' | 'files'
-export type InsightTab = 'results' | 'visualizations' | 'scores' | 'proteobench-scores' | 'oddities' | 'search-settings' | 'settings' | 'log'
+export type InsightTab = 'results' | 'visualizations' | 'scores' | 'proteobench-scores' | 'intermediate-comparison' | 'oddities' | 'search-settings' | 'settings' | 'log'
 export type SettingsTab = 'execution-settings' | 'saved-run' | 'corpus-input' | 'input-metadata' | 'workflow-input' | 'workflow-source'
 
 // Global selectors, faceted sidebars, tabs and one light-DOM host per panel.
@@ -30,6 +30,7 @@ const INSIGHT_TABS = [
   ['visualizations', 'Visualizations'],
   ['scores', 'Score comparison'],
   ['proteobench-scores', 'ProteoBench scores'],
+  ['intermediate-comparison', 'Intermediate comparison'],
   ['oddities', 'Oddities'],
   ['search-settings', 'Search settings'],
   ['settings', 'Settings & inputs'],
@@ -37,7 +38,7 @@ const INSIGHT_TABS = [
 ] as const
 
 /** Insight tabs shown only for runs whose workflow uses apb-proteobench. */
-const PROTEOBENCH_TABS: readonly InsightTab[] = ['scores', 'proteobench-scores']
+const PROTEOBENCH_TABS: readonly InsightTab[] = ['scores', 'proteobench-scores', 'intermediate-comparison']
 
 const SETTINGS_TABS = [
   ['execution-settings', 'Execution settings'],
@@ -486,6 +487,7 @@ export class CorpusApp extends LitElement {
       </section>
       <section id="scores" class="view insight-panel" role="tabpanel" aria-labelledby="insight-tab-scores" ?hidden=${this.insightTab !== 'scores' || !this.hasProteobench}></section>
       <section id="proteobench-scores" class="view insight-panel" role="tabpanel" aria-labelledby="insight-tab-proteobench-scores" ?hidden=${this.insightTab !== 'proteobench-scores' || !this.hasProteobench}></section>
+      <section id="intermediate-comparison" class="view insight-panel" role="tabpanel" aria-labelledby="insight-tab-intermediate-comparison" ?hidden=${this.insightTab !== 'intermediate-comparison' || !this.hasProteobench}></section>
       <section id="oddities" class="view insight-panel" role="tabpanel" aria-labelledby="insight-tab-oddities" ?hidden=${this.insightTab !== 'oddities'}></section>
       <section id="search-settings" class="view insight-panel" role="tabpanel" aria-labelledby="insight-tab-search-settings" ?hidden=${this.insightTab !== 'search-settings'}></section>
       <section id="settings" class="view insight-panel" role="tabpanel" aria-labelledby="insight-tab-settings" ?hidden=${this.insightTab !== 'settings'}>

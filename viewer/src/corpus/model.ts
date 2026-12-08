@@ -2,7 +2,7 @@ import type { Artifact, ChartPoint, ChartView, CsvRow, CsvRows, DatasetReport, D
 
 // Pure projections of persisted documents. No filesystem or proteomics inference.
 const CORPUS_FIELDS = ['input_file', 'vendor_parameter_files', 'module', 'software_name']
-const AUXILIARY_OUTPUTS = new Set(['representation', 'tool_timings'])
+const AUXILIARY_OUTPUTS = new Set(['representation', 'tool_timings', 'intermediate_comparison'])
 const SCIENTIFIC_OUTPUT_ROLES = new Set(['result', 'converted', 'aggregated', 'export', 'fasta_verified'])
 
 /** Actual persisted scientific files distinguish AnnData and MuData within the HDF5 backend. */

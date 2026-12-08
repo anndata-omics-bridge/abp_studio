@@ -14,7 +14,9 @@ const SOURCE_FIELDS: Record<string, string> = {
 const ROLE_NAMES: Record<string, string> = {
   vendor_table: 'Vendor data', vendor_parameter_file: 'Parameters', fasta: 'FASTA',
   converted: 'Converted data', result: 'Result', export: 'Export',
-  representation: 'APB representation', tool_timings: 'Tool timings'
+  representation: 'APB representation', tool_timings: 'Tool timings',
+  proteobench_export: 'ProteoBench export', result_performance: 'APB intermediate',
+  proteobench_result_performance: 'ProteoBench intermediate', intermediate_comparison: 'Intermediate comparison'
 }
 
 // A source field may list several files, `;`-separated, as a dataset's parameter files do.

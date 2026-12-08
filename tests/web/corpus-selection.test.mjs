@@ -8,6 +8,7 @@ import * as representation from '../../viewer/src/corpus/representation.ts'
 import { representationScores } from '../../viewer/src/corpus/scores.ts'
 import * as oddities from '../../viewer/src/corpus/oddities.ts'
 import { validatedSearchSettings } from '../../viewer/src/corpus/search-settings.ts'
+import { validatedIntermediateComparison } from '../../viewer/src/corpus/intermediate-comparison.ts'
 
 function deferred () {
   let resolve
@@ -77,6 +78,7 @@ function controller (options = {}) {
     ...model, ...filters, ...representation, ...oddities, representationScores,
     renderOdditiesSummary: () => {},
     validatedSearchSettings, renderSearchSettings: () => {},
+    validatedIntermediateComparison, renderIntermediateComparison: () => {},
     emptyCsv: () => [],
     readCatalog: options.readCatalog ?? (async () => ({ runs: [] })),
     readInputKinds: options.readInputKinds ?? (async () => ({})),

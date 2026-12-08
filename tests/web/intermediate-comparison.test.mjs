@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { comparisonPath, comparisonRows, validatedIntermediateComparison } from '../../viewer/src/corpus/intermediate-comparison.ts'
+
+const comparison = {
+  format: 'apb-studio-intermediate-comparison',
+  format_version: 1,
+  apb_rows: 3,
+  proteobench_rows: 4,
+  apb_duplicates: 0,
+  proteobench_duplicates: 1,
+  columns_only_apb: [],
+  columns_only_proteobench: [],
+  fixed_modifications: ['C[Carbamidomethyl]'],
+  shared: 2,
+  only_apb: 1,
+  only_proteobench: 1,
+  only_apb_examples: ['FG/2'],
+  only_proteobench_examples: ['HI/2'],
+  species_disagreements: 1,
+  species_disagreement_examples: [{ precursor: 'DE/2', apb: 'YEAST', proteobench: 'HUMAN' }],
+  columns: [
+    { column: 'log2_A_vs_B', compared: 2, differing: 1, median_abs_difference: 0.25, max_abs_difference: 0.5, precursor_at_max: 'DE/2' },
+    { column: 'CV_A', compared: 2, differing: 0, median_abs_difference: 0, max_abs_difference: 0, precursor_at_max: 'AC/2' }
+  ]
+}
+
+const row = (path, status = 'succeeded') => ({
+  software_name: 'FragPipe',
+  module: 'dda_qexactive',
+  input_file_parent: '95eea5d8',
+  record: {
+    steps: [
+      { name: 'run', status: 'succeeded', outputs: [{ role: 'result', path: '/run/scored.h5ad' }] },
+      { name: 'compare-intermediate', status, outputs: [{ role: 'intermediate_comparison', path }] }
+    ]
+  }
+})
+
+test('only the comparison step\'s own format is accepted', () => {
+  assert.equal(validatedIntermediateComparison(comparison), comparison)
+  assert.equal(validatedIntermediateComparison({ ...comparison, format: 'apb-studio-oddities' }), null)
+  assert.equal(validatedIntermediateComparison(null), null)
+})
+
+test('a dataset line shows the counts and its most differing column', () => {
+  const files = new Map([['/a/intermediate_comparison.json', comparison]])
+
+  assert.deepEqual(comparisonRows([row('/a/intermediate_comparison.json')], files), [[
+    'FragPipe', 'dda_qexactive', '95eea5d8', 3, 4, 2, 1, 1, 1,
+    'log2_A_vs_B (1 of 2, max |Δ| 0.500)', 'C[Carbamidomethyl]'
+  ]])
+})
+
+test('a dataset without a succeeded comparison, or whose file is unread, has no line', () => {
+  assert.equal(comparisonPath(row('/b/intermediate_comparison.json', 'failed')), null)
+  assert.deepEqual(comparisonRows([row('/c/intermediate_comparison.json')], new Map()), [])
+})

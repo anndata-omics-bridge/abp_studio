@@ -1449,18 +1449,20 @@ def proteobench_context(
     *,
     fmt: StorageFormat = "hdf5",
     level: str = "peptidoform_ion",
+    result_performance: str = "true",
 ) -> WorkflowContext:
     """Build a context whose FASTA resolves inside the data root; the module is packaged."""
     table = tmp_path / "workflow_proteobench.csv"
     write_rows(
         table,
-        ["module", "fasta", "level", "sdrf"],
+        ["module", "fasta", "level", "sdrf", "result_performance"],
         [
             {
                 "module": "dia_aif",
                 "fasta": "fasta/HYE.fasta",
                 "level": level,
                 "sdrf": "sdrf/dia_aif.sdrf.tsv",
+                "result_performance": result_performance,
             }
         ],
     )
@@ -1527,6 +1529,54 @@ def test_one_call_proteobench_declares_every_input_of_the_single_command(tmp_pat
     assert scores == context.output_dir / "scores.json"
     assert Artifact(role="proteobench_scores", path=scores) in planned[0].outputs
     assert "--proteins" not in planned[0].command, "apb-proteobench's default, matched"
+    intermediate = Path(planned[0].command[planned[0].command.index("--result-performance") + 1])
+    assert intermediate == context.output_dir / "proteobench-export" / "result_performance.csv"
+    assert Artifact(role="proteobench_export", path=intermediate.parent) in planned[0].outputs
+
+
+def test_scoring_compares_the_intermediates_when_the_fixture_holds_proteobench_s(
+    tmp_path: Path,
+) -> None:
+    context = proteobench_context(tmp_path)
+    reference = tmp_path / "result_performance.csv"
+    reference.write_text("precursor ion,species\n")
+
+    run, compare = proteobench_run_steps(context)
+
+    assert compare.name == "compare-intermediate"
+    assert compare.command[:3] == [
+        sys.executable,
+        "-m",
+        "apb_studio.workflows.intermediate_comparison",
+    ]
+    exported = next(artifact for artifact in run.outputs if artifact.role == "proteobench_export")
+    sidecar = next(artifact for artifact in run.outputs if artifact.role == "representation")
+    assert [(artifact.role, artifact.path) for artifact in compare.inputs] == [
+        ("result_performance", exported.path / "result_performance.csv"),
+        ("proteobench_result_performance", reference),
+        ("representation", sidecar.path),
+    ]
+    assert compare.outputs == [
+        Artifact(
+            role="intermediate_comparison",
+            path=context.output_dir / "intermediate_comparison.json",
+        )
+    ]
+
+
+def test_a_module_without_an_ion_intermediate_writes_and_compares_none(tmp_path: Path) -> None:
+    context = proteobench_context(tmp_path, result_performance="false")
+    (tmp_path / "result_performance.csv").write_text("peptidoform,species\n")
+
+    (run,) = proteobench_run_steps(context)
+
+    assert "--result-performance" not in run.command
+    assert "proteobench_export" not in [artifact.role for artifact in run.outputs]
+
+
+def test_the_result_performance_column_is_true_or_false(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="result_performance must be true or false"):
+        proteobench_run_steps(proteobench_context(tmp_path, result_performance="yes"))
 
 
 def test_vendor_run_differs_only_by_its_proteins(tmp_path: Path) -> None:

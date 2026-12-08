@@ -17,6 +17,8 @@ import { validatedOddities, withOddities } from './oddities.js'
 import { renderOdditiesSummary } from './render/oddities.js'
 import { validatedSearchSettings } from './search-settings.js'
 import { renderSearchSettings } from './render/search-settings.js'
+import { validatedIntermediateComparison } from './intermediate-comparison.js'
+import { renderIntermediateComparison } from './render/intermediate-comparison.js'
 import { parsedViewLink, viewLinkUrl } from './view-link.js'
 import type { ViewLink } from './view-link.js'
 import type { RepresentationSummary } from './scores.js'
@@ -31,7 +33,7 @@ import './app.css'
 import './representation.css'
 import './json-viewer.css'
 import type { ColumnDefinition, Tabulator } from '../shared/tabulator.js'
-import type { Artifact, CatalogRun, CsvRows, DatasetReport, DatasetRow, InputKind, Operation, RunChoice, RunManifest, RunOddities, RunSearchSettings, ToolTimings } from './types.js'
+import type { Artifact, CatalogRun, CsvRows, DatasetReport, DatasetRow, InputKind, IntermediateComparison, Operation, RunChoice, RunManifest, RunOddities, RunSearchSettings, ToolTimings } from './types.js'
 import type { ExecutionSettings } from './panels/settings.js'
 
 type DetailPanel = ReturnType<typeof createDetailPanel>
@@ -52,6 +54,7 @@ interface ViewerState {
   rows: DatasetRow[]
   reports: Map<string, DatasetReport>
   timingFiles: Map<string, ToolTimings | null>
+  comparisonFiles: Map<string, IntermediateComparison | null>
   representationFiles: Map<string, RepresentationSummary | null>
   oddities: RunOddities | null
   odditiesStamp: string
@@ -80,6 +83,7 @@ const state: ViewerState = {
   rows: [],
   reports: new Map(),
   timingFiles: new Map(),
+  comparisonFiles: new Map(),
   representationFiles: new Map(),
   oddities: null,
   odditiesStamp: '',
@@ -152,6 +156,7 @@ async function loadRun (app: CorpusApp, detail: DetailPanel, settings: SettingsP
   state.manifestStamp = ''
   state.reports.clear()
   state.timingFiles.clear()
+  state.comparisonFiles.clear()
   state.representationFiles.clear()
   state.oddities = null
   state.odditiesStamp = ''
@@ -160,7 +165,7 @@ async function loadRun (app: CorpusApp, detail: DetailPanel, settings: SettingsP
   state.operationStamp = ''
   const manifest = choice.manifest
   app.hasProteobench = Boolean(manifest.tools?.['apb-proteobench'])
-  if (!app.hasProteobench && proteobenchTab(app)) app.selectInsight('results')
+  if (!app.hasProteobench && (proteobenchTab(app) || app.insightTab === 'intermediate-comparison')) app.selectInsight('results')
   updateSummary(app, 'Loading run…', 0, {}, [])
   settings.clear()
   host(app, 'scheduler-log').textContent = ''
@@ -210,6 +215,7 @@ function renderSelection (app: CorpusApp, detail: DetailPanel, visualizations: V
     if (!state.chartsPending) {
       await visualizations.render(chartViews(rows, state.timingFiles, ionDimensions()))
       await scores.render(state.run, rows, state.representationFiles, [...new Set(state.rows.map(row => row.software_name))].sort())
+      renderIntermediateComparison(host(app, 'intermediate-comparison'), rows, state.comparisonFiles)
     }
     renderOdditiesSummary(host(app, 'oddities'), state.oddities)
     renderSearchSettings(host(app, 'search-settings'), state.searchSettings)
@@ -303,6 +309,7 @@ async function refreshRun (app: CorpusApp, detail: DetailPanel, visualizations: 
   if (state.operationStamp !== (operation?.updated_at ?? '')) {
     state.reports.clear()
     state.timingFiles.clear()
+    state.comparisonFiles.clear()
     state.representationFiles.clear()
     state.operationStamp = operation?.updated_at ?? ''
   }
@@ -336,6 +343,10 @@ async function refreshRun (app: CorpusApp, detail: DetailPanel, visualizations: 
     await readArtifactCache(
       outputsWithRole(rows, 'tool_timings'), state.timingFiles,
       validatedToolTimings, 'tool timings', say
+    )
+    await readArtifactCache(
+      outputsWithRole(rows, 'intermediate_comparison'), state.comparisonFiles,
+      validatedIntermediateComparison, 'intermediate comparisons', say
     )
     await readArtifactCache(
       outputsWithRole(rows, 'representation'), state.representationFiles,
@@ -403,6 +414,7 @@ async function refresh (app: CorpusApp, detail: DetailPanel, settings: SettingsP
       state.manifestStamp = ''
       state.reports.clear()
       state.timingFiles.clear()
+      state.comparisonFiles.clear()
       state.representationFiles.clear()
       state.oddities = null
       state.odditiesStamp = ''

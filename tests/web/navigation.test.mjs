@@ -119,7 +119,7 @@ test('score comparison and ProteoBench scores are available only for runs using 
   assert.ok(!ids(tabButtons(app, 'data-insight-tab'), 'data-insight-tab').includes('proteobench-scores'))
   app.hasProteobench = true
   assert.deepEqual(ids(tabButtons(app, 'data-insight-tab'), 'data-insight-tab'), [
-    'results', 'visualizations', 'scores', 'proteobench-scores', 'oddities', 'search-settings', 'settings', 'log'
+    'results', 'visualizations', 'scores', 'proteobench-scores', 'intermediate-comparison', 'oddities', 'search-settings', 'settings', 'log'
   ])
   app.selectInsight('visualizations')
   const press = keyboard(app, 'data-insight-tab')
@@ -132,6 +132,7 @@ test('score comparison and ProteoBench scores are available only for runs using 
   app.hasProteobench = false
   assert.match(markup(app.render()), /id="scores"[^>]*\?hidden=true/)
   assert.match(markup(app.render()), /id="proteobench-scores"[^>]*\?hidden=true/)
+  assert.match(markup(app.render()), /id="intermediate-comparison"[^>]*\?hidden=true/)
 })
 
 test('insight subtabs stay separate from workspace navigation and retain their selection', () => {

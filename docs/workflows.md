@@ -98,7 +98,9 @@ def mapped_software(context: WorkflowContext) -> str:
 
 `join_workflow()` requires a unique row for each key and raises on a missing match. The workflow checks its own header and required values. If a cell names a file, call `resolve_file(context.data_root, value)` so it resolves relative to the fixture data root.
 
-For a shared table, set `WORKFLOW_TABLE` to the same filename in each module. The `proteobench_run` and `proteobench_pmultiqc` workflows share `workflow_proteobench.csv` and join by `module`.
+For a shared table, set `WORKFLOW_TABLE` to the same filename in each module. The `proteobench_run` and `proteobench_pmultiqc` workflows share `workflow_proteobench.csv` and join by `module`. Its `result_performance` column, `true` or `false`, says whether apb-proteobench writes ProteoBench's intermediate for the module: `true` for the ion-level modules, `false` for `dda_peptidoform`, which scores at the `peptidoform` level.
+
+A step may run Studio's own code: `intermediate_comparison` runs as `[sys.executable, "-m", "apb_studio.workflows.intermediate_comparison", …]`, needs no `TOOLS` entry, and, as a module in `workflows/` without the `workflow_` prefix, is already a Snakemake dependency.
 
 ## Choose a parameter-file policy
 
