@@ -11,6 +11,7 @@ import { mountConsole } from './render/console.js'
 import { download, mountEditor } from './render/editor.js'
 import { mountTable } from './render/tabulator.js'
 import './shell/catalog-app.js'
+import '../shared/attribution.js'
 import type { Filter, Resource, Row, Tab, Table, TableView } from './types.js'
 
 // Load the bundle once, through apb-catalog-ts. Every tab is a projection of what it

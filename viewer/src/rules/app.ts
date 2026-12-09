@@ -9,6 +9,7 @@ import { mountJson } from './render/json.js'
 import { mountTable } from './render/tabulator.js'
 import { DOCUMENT } from './shell/rules-app.js'
 import './shell/rules-app.js'
+import '../shared/attribution.js'
 import type { JsonView, Row, Tab, TableView } from './types.js'
 
 // Load the bundle once. Every tab is a projection of what it holds, mounted the first time it

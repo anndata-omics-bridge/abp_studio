@@ -11,6 +11,7 @@ import { zenodoView } from './panels/zenodo.js'
 import { mountView } from './render/index.js'
 import type { FixtureApp } from './shell/fixture-app.js'
 import './shell/fixture-app.js'
+import '../shared/attribution.js'
 import type { CountRow, CsvRow, MountedView, StoreIndex, Submission, SubmissionSummary, TableEvents, View } from './types.js'
 
 // Read the catalogue and persisted acquisition evidence once on load. Regrouping

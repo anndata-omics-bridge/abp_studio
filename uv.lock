@@ -138,7 +138,7 @@ name = "apb-fasta"
 version = "0.1.2"
 source = { editable = "../apb-fasta" }
 dependencies = [
-    { name = "apb2" },
+    { name = "apb2", extra = ["duckdb"] },
     { name = "cyclopts" },
     { name = "loguru" },
     { name = "polars" },
@@ -148,7 +148,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "apb2", editable = "../apb2" },
+    { name = "apb2", extras = ["duckdb"], editable = "../apb2" },
     { name = "cyclopts", specifier = ">=4,<5" },
     { name = "loguru", specifier = ">=0.7,<1" },
     { name = "polars", specifier = ">=1.43,<2" },
