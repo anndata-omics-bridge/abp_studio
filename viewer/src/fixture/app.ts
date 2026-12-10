@@ -1,6 +1,7 @@
 import './app.css'
 import { fetchCsv, fetchJson, fetchText } from './lib/fetch.js'
-import { joinSubmissions, parseStoreIndex, parseSubmissionJson, parseSummary, storageRows, summaryPath, zenodoDatasets } from './lib/store.js'
+import { joinSubmissions, markedDownloaded, parseSite, parseStoreIndex, parseSubmissionJson, parseSummary, storageRows, summaryPath, zenodoDatasets } from './lib/store.js'
+import { DOWNLOADED } from './lib/status.js'
 import { catalogView } from './panels/catalog.js'
 import { detailViews } from './panels/detail.js'
 import { filesView } from './panels/files.js'
@@ -75,7 +76,7 @@ async function showDetail (app: FixtureApp, row: Submission): Promise<void> {
     ...row.parameter_files.map(async path => fetchText(dataUrl(...path.split('/'))))
   ])
   if (generation !== detailGeneration) return
-  await show(app.hostFor('detail'), detailViews(row, parseSubmissionJson(metadata), parameters))
+  await show(app.hostFor('detail'), detailViews(row, parseSubmissionJson(metadata), parameters, fileUrl))
 }
 
 async function fetchSummaries (catalog: CsvRow[], pattern: string): Promise<Map<string, SubmissionSummary>> {
@@ -101,7 +102,7 @@ async function refresh (app: FixtureApp, index: StoreIndex | null): Promise<void
   ])
   const pattern = index?.submissionSummary ?? ''
   if (index && !pattern) app.error = 'index.json names no submissionSummary pattern: rewrite it with a writing command'
-  const summaries = await fetchSummaries(catalog, pattern)
+  const summaries = await fetchSummaries(markedDownloaded(catalog, downloads), pattern)
   const submissions = joinSubmissions(catalog, downloads, summaries)
   // Resolve clicks against the rows we supplied, rather than trusting untyped
   // third-party table data to satisfy the submission contract.
@@ -115,18 +116,18 @@ async function refresh (app: FixtureApp, index: StoreIndex | null): Promise<void
     }
   }
   const downloaded = [...summaries.values()]
-  const zenodo = zenodoDatasets(downloads)
-  const zenodoOnDisk = zenodo.filter(row => row.status === 'ok').length
+  const zenodo = zenodoDatasets(downloads, index?.zenodoRecords)
+  const zenodoDownloaded = zenodo.filter(row => row.status === DOWNLOADED).length
   overviewRows = countRows(submissions, zenodo)
   await Promise.all([
     show(app.hostFor('catalog'), [catalogView(submissions, events)]),
     show(app.hostFor('zenodo'), [zenodoView(zenodo, fileUrl)]),
     show(app.hostFor('overview'), overviewViews(overviewRows, app.group)),
     show(app.hostFor('files'), [filesView(index, path => navigationUrl(`config/${path}`), fileUrl)]),
-    show(app.hostFor('resources'), [resourcesView(resources)]),
-    show(app.hostFor('storage'), [storageView(storageRows(index, downloaded, zenodoOnDisk))])
+    show(app.hostFor('resources'), [resourcesView(resources, fileUrl)]),
+    show(app.hostFor('storage'), [storageView(storageRows(index, downloaded, zenodoDownloaded))])
   ])
-  app.status = `ProteoBench: ${downloaded.length}/${submissions.length} on disk · Zenodo: ${zenodoOnDisk}/${zenodo.length} on disk`
+  app.status = `ProteoBench: ${downloaded.length}/${submissions.length} downloaded · Zenodo: ${zenodoDownloaded}/${zenodo.length} downloaded`
 }
 
 async function main (): Promise<void> {
@@ -146,6 +147,7 @@ async function main (): Promise<void> {
     })
   })
   try {
+    app.links = parseSite(await fetchJson(new URL('site.json', document.baseURI).href))
     const index = parseStoreIndex(await fetchJson(dataUrl('index.json')))
     await refresh(app, index)
   } catch (error) {

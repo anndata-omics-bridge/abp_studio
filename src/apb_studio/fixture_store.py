@@ -44,8 +44,8 @@ def dataset_key(repo_name: str, intermediate_hash: str) -> str:
 
 
 # Where the viewer looks for one submission's summary, given its catalog row. The pattern
-# is published in ``index.json`` so the browser composes the URL and asks for the file:
-# present means downloaded, absent means not, and nothing has to be aggregated.
+# is published in ``index.json`` so the browser composes the URL and asks for the file of
+# each submission ``downloads.csv`` marks stored; nothing has to be aggregated.
 SUMMARY_URL_PATTERN = "submissions/{repo_name}/{intermediate_hash}/" + SUMMARY_NAME
 
 

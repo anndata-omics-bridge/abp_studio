@@ -1,5 +1,20 @@
 # Changes
 
+- 2026-12-10: Fixture viewer, for its public readers:
+  - Counts draws its legend as HTML above the plot, because Plotly's legend kept a stale position after a resize and covered the top bar
+  - Each status not downloaded gets its own pattern and hover name: hatched for not selected, crossed for a failure
+  - Version groups by software and version, so AlphaDIA 2.1.0 and DIA-NN 2.1.0 stay apart
+  - A Zenodo dataset groups under Module only when it names a ProteoBench module; otherwise it groups under its record
+  - Format and Download date count ProteoBench submissions only, the only datasets that record them
+  - The Status grouping is gone
+  - One status vocabulary in every tab
+  - Zenodo record names link to their Zenodo pages, through the new `zenodoRecords` in `index.json`
+  - Input, parameter, FASTA and SDRF files are links
+  - Storage sizes use the largest fitting unit and list each FASTA on its own row; the store root is gone
+  - The page is titled "APB Fixture Viewer" with an intro line and shows the links of an optional `site.json`
+  - Summaries are requested only for submissions `downloads.csv` marks stored, so the 404s per load are gone
+  - The submission catalog reads ProteoBench's string `"nan"` as no version
+
 - 2026-12-10: `studio-host install` also writes the fixture viewer to the host, as `fixture_viewer/` with `proteobench.toml` and `zenodo.toml` in its `config/`. A file server shows it at `/fixture-viewer/`, with the fixture store as its `data/` and `corpuses/` as its `config/corpuses/`; `docs/docker-host.md` lists the routes
 
 - 2026-12-09: Every viewer page (corpus, fixture, catalog, rules) ends with an institutional footer, the new `apb-attribution` element in `viewer/src/shared/attribution.ts`: the FGCZ logo with Bioinformatics Services, linking to the group's page, and the logos of ETH Zurich, the University of Zurich and SIB, each linking to its site. The four logo files ship in each packaged viewer's `assets/`

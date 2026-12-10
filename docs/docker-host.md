@@ -65,7 +65,7 @@ uv run studio-host exec corpus configure
 | `workflow_tables/` | Copied from the image at deploy | not served |
 | `config/` | Studio settings for the container | not served |
 
-Hide `.snakemake` and `run.lock` under `/data/`; they are scheduler state. The fixture viewer reads the same store as `/fixtures/`, under its own `data/`.
+Hide `.snakemake` and `run.lock` under `/data/`; they are scheduler state. The fixture viewer reads the same store as `/fixtures/`, under its own `data/`. It shows the links of an optional `/fixture-viewer/site.json`, `{"links": [{"label": "Corpus viewer", "href": "../"}]}`, which the file server may add to point back into its site.
 
 ## Check a run
 

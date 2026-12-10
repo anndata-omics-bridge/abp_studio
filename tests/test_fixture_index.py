@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from apb_studio import fixture_index
+from apb_studio import fixture_index, zenodo_fixtures
 from apb_studio.fixture_store import Store
 
 
@@ -25,6 +25,15 @@ def test_the_index_names_the_stores_files(tmp_path: Path) -> None:
     assert "modules" not in document and "modules" not in document["bytes"]
     assert [table["name"] for table in document["tables"]] == ["catalog.csv"]
     assert document["bytes"]["fasta"] == 6
+
+
+def test_the_index_links_every_configured_zenodo_record(tmp_path: Path) -> None:
+    """The viewer links a record whether or not any of its datasets is downloaded."""
+    pages = fixture_index.build(_store(tmp_path))["zenodoRecords"]
+    records = zenodo_fixtures.packaged_config().records
+    assert sorted(pages) == sorted(record.name for record in records)
+    examples = zenodo_fixtures.packaged_config().record("apb_examples")
+    assert pages["apb_examples"] == f"https://zenodo.org/records/{examples.record_id}"
 
 
 def test_the_index_publishes_the_summary_url_pattern(tmp_path: Path) -> None:

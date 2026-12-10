@@ -30,6 +30,7 @@ from apb_studio.table_storage import TableStorage, find_stored_table
 
 PACKAGED = Path(__file__).parent / "config" / "zenodo.toml"
 RECORDS_API = "https://zenodo.org/api/records/"
+RECORD_PAGES = "https://zenodo.org/records/"
 
 # downloads.csv keys a Zenodo dataset by ``zenodo/<record>`` and the dataset name, the way
 # it keys a ProteoBench submission by results repository and hash.
@@ -77,6 +78,11 @@ class ZenodoRecord(BaseModel):
     name: str = Field(pattern=CORPUS_NAME_PATTERN)
     record_id: int = Field(gt=0)
     datasets: tuple[ZenodoDataset, ...] = Field(min_length=1)
+
+    @property
+    def page(self) -> str:
+        """The record's public Zenodo page, where every one of its files can be had."""
+        return f"{RECORD_PAGES}{self.record_id}"
 
 
 class ZenodoConfig(BaseModel):

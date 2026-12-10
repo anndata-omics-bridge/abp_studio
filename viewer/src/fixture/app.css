@@ -55,6 +55,57 @@ fixture-app {
   color: var(--error);
 }
 
+.lead {
+  margin: 8px 0 0;
+  color: var(--muted);
+}
+
+.lead a,
+.links a {
+  color: var(--accent);
+}
+
+.links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-left: 12px;
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0 0 6px;
+  font-size: 12px;
+}
+
+.chart-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chart-swatch {
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--swatch);
+}
+
+.chart-swatch.solid {
+  background: var(--swatch);
+}
+
+.chart-swatch.hatched {
+  background: repeating-linear-gradient(135deg, var(--swatch) 0 1.5px, transparent 1.5px 4px);
+}
+
+.chart-swatch.crossed {
+  background:
+    repeating-linear-gradient(45deg, var(--swatch) 0 1.5px, transparent 1.5px 4px),
+    repeating-linear-gradient(135deg, var(--swatch) 0 1.5px, transparent 1.5px 4px);
+}
+
 .tabs {
   display: flex;
   flex-wrap: wrap;
@@ -139,8 +190,16 @@ section.view pre {
   overflow-wrap: anywhere;
 }
 
-.zenodo-files a {
+.tabulator-cell a {
   color: var(--accent);
+}
+
+.fact-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .picker {

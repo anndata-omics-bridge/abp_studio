@@ -1,4 +1,6 @@
-import type { ColumnDefinition } from '../../shared/tabulator.js'
+import { fileLink } from '../../shared/file-links.js'
+import type { CellComponent, ColumnDefinition } from '../../shared/tabulator.js'
+import { statusLabel } from '../lib/status.js'
 import type { Submission, View } from '../types.js'
 
 // One submission in depth: its facts, its columns, its metadata, its parameter files.
@@ -21,16 +23,37 @@ const FACTS: Array<[keyof Submission, string]> = [
   ['parameter_files', 'Parameter files']
 ]
 
-const KEY_VALUE_COLUMNS: ColumnDefinition[] = [
-  { title: '', field: 'key', width: 180 },
-  { title: '', field: 'value' }
-]
+// Facts that are stored files, so the reader can open or download them.
+const FILE_FACTS: ReadonlySet<keyof Submission> = new Set(['input_file', 'parameter_files'])
 
-export function detailViews (row: Submission, metadata: unknown, parameterTexts: string[]): View[] {
-  const facts = FACTS.map(([field, key]) => {
-    const value = row[field]
-    return { key, value: Array.isArray(value) ? value.join('; ') : value ?? '' }
+interface FactRow { key: string; value: string | number | boolean; paths: string[] }
+
+function factValue (fileUrl: (path: string) => string) {
+  return (cell: CellComponent): HTMLElement => {
+    const { value, paths } = cell.getData() as FactRow
+    const element = document.createElement('div')
+    if (!paths.length) {
+      element.textContent = String(value)
+      return element
+    }
+    element.className = 'fact-links'
+    for (const path of paths) element.append(fileLink(fileUrl(path), path))
+    return element
+  }
+}
+
+export function detailViews (
+  row: Submission, metadata: unknown, parameterTexts: string[], fileUrl: (path: string) => string
+): View[] {
+  const facts: FactRow[] = FACTS.map(([field, key]) => {
+    const value = field === 'status' ? statusLabel(row.status) : row[field]
+    const paths = FILE_FACTS.has(field) ? [value].flat().filter((path): path is string => typeof path === 'string' && path !== '') : []
+    return { key, value: Array.isArray(value) ? value.join('; ') : value ?? '', paths }
   })
+  const columns: ColumnDefinition[] = [
+    { title: '', field: 'key', width: 180 },
+    { title: '', field: 'value', formatter: factValue(fileUrl), variableHeight: true }
+  ]
   const parameters: View[] = row.parameter_files.length
     ? row.parameter_files.map((path, index) => ({
       key: `detail-parameters-${index}`,
@@ -45,7 +68,7 @@ export function detailViews (row: Submission, metadata: unknown, parameterTexts:
       backend: 'table',
       title: 'Submission',
       rows: facts,
-      columns: KEY_VALUE_COLUMNS,
+      columns,
       options: { layout: 'fitColumns', headerVisible: false }
     },
     {

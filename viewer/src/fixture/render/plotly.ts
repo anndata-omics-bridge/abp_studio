@@ -1,7 +1,23 @@
 import { Plotly } from '../../shared/plotly.js'
 import type { Config, Layout } from '../../shared/plotly.js'
-import type { ChartView, Renderer } from '../types.js'
+import type { ChartView, LegendItem, Renderer } from '../types.js'
 import { removeSection, sectionFor } from './section.js'
+
+// Wraps with the page, so no resize can strand it on the plot.
+function legendFor (items: LegendItem[]): HTMLElement {
+  const legend = document.createElement('div')
+  legend.className = 'chart-legend'
+  for (const item of items) {
+    const key = document.createElement('span')
+    key.className = 'chart-key'
+    const swatch = document.createElement('i')
+    swatch.className = `chart-swatch ${item.pattern ?? 'solid'}`
+    swatch.style.setProperty('--swatch', item.color)
+    key.append(swatch, item.label)
+    legend.append(key)
+  }
+  return legend
+}
 
 interface ChartHandle { body: HTMLElement; figure: HTMLDivElement }
 
@@ -25,6 +41,7 @@ export const chartRenderer: Renderer<ChartView, ChartHandle> = {
   name: 'chart',
   async mount (host, view) {
     const { body } = sectionFor(host, view)
+    if (view.legend?.length) body.append(legendFor(view.legend))
     const figure = document.createElement('div')
     body.append(figure)
     await Plotly.newPlot(figure, view.traces, layoutFor(view), CONFIG)

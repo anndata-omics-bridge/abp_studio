@@ -9,7 +9,10 @@ export interface StoreIndex {
   fasta?: string[]
   bytes?: { metadata?: number; fasta?: number }
   tables?: Array<{ name: string; sizeBytes: number }>
+  zenodoRecords?: Record<string, string>
 }
+
+export interface SiteLink { label: string; href: string }
 
 export interface SubmissionSummary {
   input_file?: string
@@ -54,6 +57,7 @@ export interface FixtureFile {
 export interface ZenodoDataset {
   key: string
   record: string
+  recordUrl: string
   name: string
   module: string
   software: string
@@ -62,9 +66,17 @@ export interface ZenodoDataset {
   files: FixtureFile[]
 }
 
-export type GroupField = 'software_name' | 'module' | 'software_version' | 'format' | 'status' | 'downloaded_on' | 'source'
-export type CountRow = Partial<Record<GroupField, string>>
-export interface Group { field: GroupField; label: string }
+export type GroupField = 'software_name' | 'module' | 'software_version' | 'format' | 'downloaded_on' | 'source'
+export type CountRow = Partial<Record<GroupField | 'status', string>>
+export interface Group {
+  field: GroupField
+  label: string
+  plural: string
+  labelOf: (row: CountRow) => string
+  /** Format and download date are recorded only in ProteoBench submission summaries. */
+  proteobenchOnly?: boolean
+}
+export interface LegendItem { label: string; color: string; pattern?: 'hatched' | 'crossed' }
 export interface Count { label: string; total: number; downloaded: number }
 export interface Fact { key: string; value: string | number | boolean }
 
@@ -83,6 +95,8 @@ export interface ChartView extends ViewSection {
   height?: number
   traces: Data[]
   layout?: Partial<Layout>
+  /** Drawn as HTML above the plot: Plotly's own legend keeps a stale position on resize. */
+  legend?: LegendItem[]
 }
 export type View = TableView | NoteView | ChartView
 

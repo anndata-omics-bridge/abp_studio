@@ -45,22 +45,33 @@ test('the grouping column is whichever offered field is asked for', () => {
   assert.ok(GROUPS.every((group) => group.field && group.label))
 })
 
-test('the chart stacks downloaded under pending, per group', () => {
+test('the chart stacks downloaded under one patterned bar per status, per group', () => {
   const [view] = overviewViews(ROWS, 'module')
   assert.equal(view.backend, 'chart')
-  assert.match(view.title, /per module \(2\)/)
-  const [onDisk, pending] = view.traces
+  assert.equal(view.title, 'Datasets per module (2 modules)', 'the count names what it counts')
+  const [onDisk, notDownloaded, notOnServer] = view.traces
   assert.deepEqual(onDisk.y, ['dia_aif', 'dda_astral'])
   assert.deepEqual(onDisk.x, [0, 2])
-  assert.deepEqual(pending.x, [1, 1], 'the bar stays the catalogue count')
-  assert.equal(pending.marker.pattern.shape, '/')
-  assert.equal(pending.marker.color, onDisk.marker.color)
-  assert.equal(pending.legendgroup, onDisk.legendgroup)
-  assert.equal(pending.showlegend, false)
+  assert.deepEqual(notDownloaded.x, [0, 1])
+  assert.deepEqual(notOnServer.x, [1, 0], 'the bars stay the catalogue count')
+  assert.equal(notDownloaded.marker.pattern.shape, '/', 'not downloaded is hatched')
+  assert.equal(notOnServer.marker.pattern.shape, 'x', 'a failure is crossed')
+  assert.match(notOnServer.hovertemplate, /not on server/)
+  assert.equal(notDownloaded.marker.color, onDisk.marker.color)
   assert.equal(view.layout.barmode, 'stack')
+  assert.equal(view.layout.showlegend, false, 'the legend is HTML, beside the plot')
 
   const [byDefault] = overviewViews(ROWS)
   assert.match(byDefault.title, /per software/)
+})
+
+test('the legend names each source and each status pattern once', () => {
+  const [view] = overviewViews(ROWS, 'module')
+  assert.deepEqual(view.legend.map(item => [item.label, item.pattern]), [
+    ['ProteoBench', undefined],
+    ['Not downloaded', 'hatched'],
+    ['Not on server', 'crossed']
+  ])
 })
 
 test('datasets from each Zenodo record add their own color to the same software bar', () => {
@@ -78,5 +89,39 @@ test('datasets from each Zenodo record add their own color to the same software 
   ])
   assert.equal(new Set(view.traces.map(trace => trace.marker.color)).size, 3)
   assert.equal(view.traces[2].marker.pattern.shape, '/')
-  assert.equal(view.traces[2].showlegend, true, 'the pending-only source stays in the legend')
+  assert.deepEqual(view.legend.map(item => item.label), [
+    'ProteoBench', 'Zenodo · apb_examples', 'Zenodo · directlfq', 'Not selected for download'
+  ], 'the pending-only source stays in the legend')
+})
+
+test('a version groups with its software, so equal version strings of two tools stay apart', () => {
+  const rows = [
+    { software_name: 'AlphaDIA', software_version: '2.1.0', status: 'ok' },
+    { software_name: 'DIA-NN', software_version: '2.1.0', status: 'ok' },
+    { software_name: 'PEAKS', software_version: '', status: 'ok' }
+  ]
+  assert.deepEqual(countsBy(rows, 'software_version').map(count => count.label), [
+    'AlphaDIA 2.1.0', 'DIA-NN 2.1.0', 'PEAKS (no version)'
+  ])
+})
+
+test('a Zenodo dataset groups under a module only when it names a ProteoBench module', () => {
+  const rows = countRows([{ module: 'dda_astral', software_name: 'Sage', status: 'ok' }], [
+    { record: 'apb_examples', module: 'dda_astral', software: 'MaxQuant', status: 'ok' },
+    { record: 'fragpipe_pride', module: 'PXD000001', software: 'FragPipe', status: 'not_selected' }
+  ])
+  assert.deepEqual(countsBy(rows, 'module'), [
+    { label: 'Zenodo · fragpipe_pride', total: 1, downloaded: 0 },
+    { label: 'dda_astral', total: 2, downloaded: 2 }
+  ])
+})
+
+test('format and download date count only ProteoBench submissions, which record them', () => {
+  const rows = countRows([{ software_name: 'Sage', format: 'delimited', status: 'ok' }], [
+    { record: 'apb_examples', software: 'MaxQuant', status: 'ok' }
+  ])
+  const [view] = overviewViews(rows, 'format')
+  assert.equal(view.title, 'ProteoBench submissions per format (1 format)')
+  assert.deepEqual(countsBy(rows, 'format'), [{ label: 'delimited', total: 1, downloaded: 1 }])
+  assert.equal(GROUPS.some(group => group.field === 'status'), false, 'the patterns already show status')
 })

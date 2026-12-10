@@ -114,6 +114,14 @@ def test_submission_metadata_reads_nan_text_fields_as_missing() -> None:
     assert rawdb._feature_count(rawdb._SubmissionMetadata(nr_feature=None, nr_prec=2)) == 2
 
 
+def test_submission_metadata_reads_the_string_nan_as_missing() -> None:
+    """PEAKS submissions carry ``"nan"``: ``str()`` of a missing version, not a version."""
+    document = '{"software_name": "PEAKS", "software_version": "nan", "old_new": "new"}'
+    metadata = rawdb._SubmissionMetadata.model_validate_json(document)
+    assert metadata.software_version is None
+    assert metadata.old_new == "new"
+
+
 def test_safe_zip_extraction(tmp_path: Path) -> None:
     with zipfile.ZipFile(io.BytesIO(_zip_bytes({"root/file.txt": b"x"}))) as archive:
         rawdb._extract_zip(archive, tmp_path)

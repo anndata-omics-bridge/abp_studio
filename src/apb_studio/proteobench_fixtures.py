@@ -76,12 +76,15 @@ class _SubmissionMetadata(BaseModel):
     )
     @classmethod
     def nan_is_missing(cls, value: object) -> object:
-        """Read a pandas-style ``NaN`` literal in a text field as no value.
+        """Read a pandas-style ``NaN`` in a text field as no value.
 
         ProteoBench writes some submission documents with ``NaN`` where a string belongs,
-        which is not JSON but is what pydantic's parser hands us as a float.
+        which is not JSON but is what pydantic's parser hands us as a float, and others
+        with the string ``"nan"``, the same missing value after ``str()``.
         """
         if isinstance(value, float) and math.isnan(value):
+            return None
+        if value == "nan":
             return None
         return value
 

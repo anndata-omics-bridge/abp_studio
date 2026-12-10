@@ -1,6 +1,6 @@
 import { LitElement, html } from '../../shared/lit.js'
 import type { TemplateResult } from '../../shared/lit.js'
-import type { Group, GroupField } from '../types.js'
+import type { Group, GroupField, SiteLink } from '../types.js'
 
 const TABS = [
   ['catalog', 'Submissions'],
@@ -21,7 +21,8 @@ export class FixtureApp extends LitElement {
     status: { type: String },
     error: { type: String },
     groups: { type: Array },
-    group: { type: String }
+    group: { type: String },
+    links: { type: Array }
   }
 
   tab: Tab = 'catalog'
@@ -29,6 +30,7 @@ export class FixtureApp extends LitElement {
   error = ''
   groups: Group[] = []
   group: GroupField = 'software_name'
+  links: SiteLink[] = []
 
   createRenderRoot (): this { return this }
 
@@ -51,9 +53,13 @@ export class FixtureApp extends LitElement {
   render (): TemplateResult {
     return html`
       <header class="masthead">
-        <h1>APB Studio — Fixture Store</h1>
+        <h1>APB Fixture Viewer</h1>
         <span class="status ${this.error ? 'error' : ''}">${this.error || this.status}</span>
       </header>
+      <p class="lead">
+        The test datasets APB Studio downloads from ProteoBench and Zenodo: what each holds, which are downloaded, and the files behind them.
+        ${this.links.length ? html`<span class="links">${this.links.map(link => html`<a href=${link.href}>${link.label}</a>`)}</span>` : ''}
+      </p>
       <nav class="tabs" role="tablist">
         ${TABS.map(([id, label]) => html`
           <button role="tab" aria-selected=${String(this.tab === id)} @click=${() => this.select(id)}>

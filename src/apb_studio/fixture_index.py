@@ -1,9 +1,8 @@
 """``index.json``: where the store's files are, written by the script that changed it.
 
-It names the tables, the FASTAs, and the URL pattern of a submission's
-own ``summary.json``. It does not list which submissions are downloaded: the viewer asks
-for each summary by name, and its presence is the answer. So a submission that lands
-mid-run needs no listing to be refreshed, and the server needs no directory walk.
+It names the tables, the FASTAs, the URL pattern of a submission's own ``summary.json``,
+and the Zenodo page of each configured record. It does not list which submissions are
+downloaded: the viewer asks for the summary of each one ``downloads.csv`` marks stored.
 """
 
 from __future__ import annotations
@@ -12,6 +11,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from apb_studio import zenodo_fixtures
 from apb_studio.fixture_store import SUMMARY_URL_PATTERN, TABLE_NAMES, Store
 
 STORE_VERSION = 1
@@ -48,6 +48,9 @@ def build(store: Store) -> dict[str, Any]:
         "bytes": {
             "metadata": _tree_bytes(store.metadata_dir),
             "fasta": _tree_bytes(store.fasta_dir),
+        },
+        "zenodoRecords": {
+            record.name: record.page for record in zenodo_fixtures.packaged_config().records
         },
     }
 

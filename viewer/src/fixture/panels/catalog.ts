@@ -1,4 +1,5 @@
 import type { CellComponent, ColumnDefinition } from '../../shared/tabulator.js'
+import { statusLabel } from '../lib/status.js'
 import type { Submission, TableEvents, TableView } from '../types.js'
 
 // The submissions table: one row per catalogued submission, joined with what is
@@ -28,7 +29,7 @@ const COLUMNS: ColumnDefinition[] = [
   { title: 'Software', field: 'software_name', ...FILTERED },
   { title: 'Version', field: 'software_version' },
   { title: 'Features', field: 'nr_feature', hozAlign: 'right' },
-  { title: 'Status', field: 'status', ...FILTERED },
+  { title: 'Status', field: 'status', ...FILTERED, minWidth: 170 },
   { title: 'MB', field: 'size_mb', hozAlign: 'right', formatter: megabytes },
   { title: 'Rows', field: 'rows', hozAlign: 'right' },
   { title: 'Cols', field: 'columns', hozAlign: 'right' },
@@ -44,7 +45,7 @@ export function catalogView (rows: Submission[], events: TableEvents = {}): Tabl
     key: 'catalog',
     backend: 'table',
     title: `Submissions (${rows.length})`,
-    rows,
+    rows: rows.map(row => ({ ...row, status: statusLabel(row.status) })),
     columns: COLUMNS,
     options: { index: 'intermediate_hash', layout: 'fitDataFill', height: '55vh', selectableRows: 1, initialSort: [{ column: 'module', dir: 'asc' }] },
     events

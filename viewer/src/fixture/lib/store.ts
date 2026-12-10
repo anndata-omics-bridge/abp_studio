@@ -1,4 +1,5 @@
-import type { CsvRow, Fact, FixtureFile, StoreIndex, Submission, SubmissionSummary, ZenodoDataset } from '../types.js'
+import type { CsvRow, Fact, FixtureFile, SiteLink, StoreIndex, Submission, SubmissionSummary, ZenodoDataset } from '../types.js'
+import { DOWNLOADED } from './status.js'
 
 // JSON contracts are checked once where files enter the viewer. Panels receive
 // concrete store data, while arbitrary submission metadata remains unknown.
@@ -59,7 +60,33 @@ export function parseStoreIndex (value: unknown): StoreIndex | null {
       return { name, sizeBytes }
     })
   }
+  if (data.zenodoRecords !== undefined) {
+    const records = record(data.zenodoRecords, 'zenodoRecords')
+    index.zenodoRecords = Object.fromEntries(Object.entries(records).map(([name, url]) => {
+      const page = optionalString(url, `zenodoRecords.${name}`)
+      if (page === undefined) throw new TypeError(`zenodoRecords.${name}: expected a string`)
+      return [name, page]
+    }))
+  }
   return index
+}
+
+// Links a published site puts beside the viewer, such as back to its landing page. A
+// viewer served on its own has none.
+export function parseSite (value: unknown): SiteLink[] {
+  if (value === null) return []
+  const links = record(value, 'site.json').links
+  if (!Array.isArray(links)) throw new TypeError('site.json links: expected an array')
+  return links.map((value: unknown) => {
+    const link = record(value, 'link')
+    const label = optionalString(link.label, 'link.label')
+    const href = optionalString(link.href, 'link.href')
+    if (!label || !href) throw new TypeError('link: label and href are required')
+    if (!['http:', 'https:'].includes(new URL(href, 'https://site.invalid/').protocol)) {
+      throw new TypeError(`link ${href}: expected a relative or http(s) URL`)
+    }
+    return { label, href }
+  })
 }
 
 export function parseSummary (value: unknown): SubmissionSummary | null {
@@ -88,6 +115,13 @@ function number (value: string | undefined): number | null {
 
 export function summaryPath (pattern: string, row: CsvRow): string {
   return pattern.replace('{repo_name}', row.repo_name ?? '').replace('{intermediate_hash}', row.intermediate_hash ?? '')
+}
+
+// downloads.csv marks what was stored when a download last wrote it. Only those submissions
+// have a summary to ask for, so the viewer requests no file that cannot exist.
+export function markedDownloaded (catalog: CsvRow[], downloads: CsvRow[]): CsvRow[] {
+  const stored = new Set(downloads.filter(row => row.status === DOWNLOADED).map(row => row.dataset))
+  return catalog.filter(row => stored.has(`${row.repo_name ?? ''}/${row.intermediate_hash ?? ''}`))
 }
 
 // A persisted per-submission summary says the files have landed. downloads.csv
@@ -140,7 +174,7 @@ function zenodoFiles (row: CsvRow, key: string): FixtureFile[] {
   return files
 }
 
-export function zenodoDatasets (downloads: CsvRow[]): ZenodoDataset[] {
+export function zenodoDatasets (downloads: CsvRow[], recordPages: Record<string, string> = {}): ZenodoDataset[] {
   const datasets: ZenodoDataset[] = []
   for (const row of downloads) {
     const key = row.dataset ?? ''
@@ -149,6 +183,7 @@ export function zenodoDatasets (downloads: CsvRow[]): ZenodoDataset[] {
     const [, record, name] = match
     datasets.push({
       key, record, name,
+      recordUrl: recordPages[record] ?? '',
       module: row.module ?? '',
       software: row.software_name ?? '',
       version: row.software_version ?? '',
@@ -159,20 +194,26 @@ export function zenodoDatasets (downloads: CsvRow[]): ZenodoDataset[] {
   return datasets
 }
 
-export function storageRows (index: StoreIndex | null, downloaded: SubmissionSummary[] = [], zenodoOnDisk = 0): Fact[] {
-  const zenodoCount = { key: 'Zenodo datasets on disk', value: String(zenodoOnDisk) }
+// Each size in the largest unit that keeps it at one or more.
+export function formatBytes (bytes: number): string {
+  const units: Array<[number, string, number]> = [[1e9, 'GB', 2], [1e6, 'MB', 1], [1e3, 'kB', 1]]
+  const [scale, unit, digits] = units.find(([size]) => bytes >= size) ?? [1, 'B', 0]
+  return `${(bytes / scale).toFixed(digits)} ${unit}`
+}
+
+export function storageRows (index: StoreIndex | null, downloaded: SubmissionSummary[] = [], zenodoDownloaded = 0): Fact[] {
+  const zenodoCount = { key: 'Zenodo datasets downloaded', value: String(zenodoDownloaded) }
   if (!index) return [{ key: 'Store', value: 'index.json not available' }, zenodoCount]
-  const gb = (bytes: number): string => `${(bytes / 1e9).toFixed(2)} GB`
   const bytes = downloaded.reduce((total, summary) => total + (summary.size_bytes ?? 0), 0)
+  const fasta = index.fasta ?? []
   return [
-    { key: 'Store root', value: index.root ?? '' },
-    { key: 'Submissions on disk', value: String(downloaded.length) },
+    { key: 'Submissions downloaded', value: String(downloaded.length) },
     zenodoCount,
-    { key: 'ProteoBench vendor tables size', value: gb(bytes) },
-    { key: 'Metadata size', value: gb(index.bytes?.metadata ?? 0) },
-    { key: 'FASTA files', value: (index.fasta ?? []).join(', ') || 'none' },
-    { key: 'FASTA size', value: gb(index.bytes?.fasta ?? 0) },
-    ...(index.tables ?? []).map((table) => ({ key: table.name, value: `${(table.sizeBytes / 1e3).toFixed(1)} kB` }))
+    { key: 'ProteoBench vendor tables size', value: formatBytes(bytes) },
+    { key: 'Metadata size', value: formatBytes(index.bytes?.metadata ?? 0) },
+    ...(fasta.length ? fasta.map(name => ({ key: 'FASTA file', value: name })) : [{ key: 'FASTA files', value: 'none' }]),
+    { key: 'FASTA size', value: formatBytes(index.bytes?.fasta ?? 0) },
+    ...(index.tables ?? []).map((table) => ({ key: table.name, value: formatBytes(table.sizeBytes) }))
   ]
 }
 

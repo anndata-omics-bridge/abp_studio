@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { joinSubmissions, parseStoreIndex, parseSubmissionJson, parseSummary, storageRows, summaryPath, zenodoDatasets } from '../../viewer/src/fixture/lib/store.ts'
+import { formatBytes, joinSubmissions, markedDownloaded, parseSite, parseStoreIndex, parseSubmissionJson, parseSummary, storageRows, summaryPath, zenodoDatasets } from '../../viewer/src/fixture/lib/store.ts'
 
 const CATALOG = [
   {
@@ -68,6 +68,16 @@ test('a summary URL is composed from the pattern the index publishes', () => {
   assert.equal(summaryPath(pattern, CATALOG[1]), 'submissions/Other/b/summary.json')
 })
 
+test('summaries are asked for only where downloads.csv marks a submission stored', () => {
+  const downloads = [
+    { dataset: 'Repo/a', intermediate_hash: 'a', status: 'ok' },
+    { dataset: 'Other/b', intermediate_hash: 'b', status: 'not_selected' },
+    { dataset: 'zenodo/apb_examples/a', intermediate_hash: 'a', status: 'ok' }
+  ]
+  assert.deepEqual(markedDownloaded(CATALOG, downloads).map(row => row.intermediate_hash), ['a'])
+  assert.deepEqual(markedDownloaded(CATALOG, []), [], 'no manifest, no request')
+})
+
 test('Zenodo manifest entries keep their record, software and exact stored filenames', () => {
   const key = 'zenodo/fragpipe_pride/tmt-psms'
   const rows = zenodoDatasets([
@@ -85,7 +95,7 @@ test('Zenodo manifest entries keep their record, software and exact stored filen
   ])
 
   assert.deepEqual(rows, [{
-    key, record: 'fragpipe_pride', name: 'tmt-psms', module: 'PXD000001', software: 'FragPipe', version: '24.0', status: 'ok',
+    key, record: 'fragpipe_pride', recordUrl: '', name: 'tmt-psms', module: 'PXD000001', software: 'FragPipe', version: '24.0', status: 'ok',
     files: [
       { path: `${key}/run #1.psm.tsv.gz`, label: 'run #1.psm.tsv.gz' },
       { path: `${key}/fragpipe.workflow`, label: 'fragpipe.workflow' },
@@ -112,12 +122,30 @@ test('Zenodo lists datasets pending download without links', () => {
   assert.deepEqual(dataset.files, [])
 })
 
+test('every Zenodo dataset links its record page, downloaded or not', () => {
+  const pages = { apb_examples: 'https://zenodo.org/records/24418695' }
+  const [linked, unknown] = zenodoDatasets([
+    { dataset: 'zenodo/apb_examples/example', status: 'not_selected' },
+    { dataset: 'zenodo/other/example', status: 'ok' }
+  ], pages)
+  assert.equal(linked.recordUrl, 'https://zenodo.org/records/24418695')
+  assert.equal(unknown.recordUrl, '', 'a record the index does not name has no link')
+})
+
 test('an index missing its byte counts degrades instead of reporting NaN', () => {
   const rows = storageRows({ root: '/store' }, [])
   const byKey = new Map(rows.map((row) => [row.key, row.value]))
-  assert.equal(byKey.get('Metadata size'), '0.00 GB')
+  assert.equal(byKey.get('Metadata size'), '0 B')
   assert.equal(byKey.get('FASTA files'), 'none')
   assert.equal(byKey.has('Module TOMLs'), false)
+})
+
+test('sizes use the largest unit that keeps them at one or more', () => {
+  assert.equal(formatBytes(0), '0 B')
+  assert.equal(formatBytes(999), '999 B')
+  assert.equal(formatBytes(27287), '27.3 kB')
+  assert.equal(formatBytes(3632581), '3.6 MB', 'metadata no longer reads 0.00 GB')
+  assert.equal(formatBytes(13.17e9), '13.17 GB')
 })
 
 test('a bare NaN in a submission document parses as a missing value', () => {
@@ -128,10 +156,10 @@ test('a bare NaN in a submission document parses as a missing value', () => {
   assert.throws(() => parseSubmissionJson('{'), SyntaxError)
 })
 
-test('storage rows report sizes in gigabytes and name what is absent', () => {
+test('storage rows report sizes and name what is absent', () => {
   assert.deepEqual(storageRows(null), [
     { key: 'Store', value: 'index.json not available' },
-    { key: 'Zenodo datasets on disk', value: '0' }
+    { key: 'Zenodo datasets downloaded', value: '0' }
   ])
   const index = {
     root: '/store',
@@ -141,13 +169,27 @@ test('storage rows report sizes in gigabytes and name what is absent', () => {
   }
   const rows = storageRows(index, [{ size_bytes: 1.5e9 }, { size_bytes: 5e8 }], 3)
   const byKey = new Map(rows.map((row) => [row.key, row.value]))
-  assert.equal(byKey.get('Store root'), '/store')
-  assert.equal(byKey.get('Submissions on disk'), '2')
-  assert.equal(byKey.get('Zenodo datasets on disk'), '3')
+  assert.equal(byKey.has('Store root'), false, 'a server path means nothing to a reader')
+  assert.equal(byKey.get('Submissions downloaded'), '2')
+  assert.equal(byKey.get('Zenodo datasets downloaded'), '3')
   assert.equal(byKey.get('ProteoBench vendor tables size'), '2.00 GB')
+  assert.equal(byKey.get('Metadata size'), '100.0 MB')
   assert.equal(byKey.get('FASTA files'), 'none')
   assert.equal(byKey.get('catalog.csv'), '27.3 kB')
-  assert.equal(new Map(storageRows(index).map((r) => [r.key, r.value])).get('ProteoBench vendor tables size'), '0.00 GB')
+  assert.equal(new Map(storageRows(index).map((r) => [r.key, r.value])).get('ProteoBench vendor tables size'), '0 B')
+})
+
+test('each FASTA gets its own storage row, so no name is cut off', () => {
+  const rows = storageRows({ fasta: ['a.fasta', 'b.fasta'] })
+  assert.deepEqual(rows.filter(row => row.key === 'FASTA file').map(row => row.value), ['a.fasta', 'b.fasta'])
+})
+
+test('site links are optional and limited to relative or web addresses', () => {
+  assert.deepEqual(parseSite(null), [], 'a viewer served on its own has no site links')
+  assert.deepEqual(parseSite({ links: [{ label: 'ProteoBridge', href: '../../' }] }), [{ label: 'ProteoBridge', href: '../../' }])
+  assert.throws(() => parseSite({ links: [{ label: 'x', href: 'javascript:alert(1)' }] }), /relative or http\(s\) URL/)
+  assert.throws(() => parseSite({ links: [{ label: 'x' }] }), /label and href are required/)
+  assert.throws(() => parseSite({}), /links: expected an array/)
 })
 
 
@@ -164,6 +206,9 @@ test('persisted store JSON is checked at the viewer boundary', () => {
   assert.throws(() => parseStoreIndex({ bytes: { metadata: '10' } }), /bytes.metadata: expected a finite number/)
   assert.throws(() => parseStoreIndex({ fasta: [1] }), /array of file names/)
   assert.throws(() => parseStoreIndex({ tables: [{ name: 'catalog.csv' }] }), /name and sizeBytes are required/)
+  const pages = parseStoreIndex({ zenodoRecords: { apb_examples: 'https://zenodo.org/records/1' } })
+  assert.deepEqual(pages.zenodoRecords, { apb_examples: 'https://zenodo.org/records/1' })
+  assert.throws(() => parseStoreIndex({ zenodoRecords: { apb_examples: 1 } }), /zenodoRecords.apb_examples: expected a string/)
 })
 
 test('submission summaries reject malformed facts while permitting absent optional fields', () => {
