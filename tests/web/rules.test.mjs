@@ -3,7 +3,7 @@ import { test } from 'node:test'
 
 import { allColumns, allLayers, levelRows, ofLevel, orderedLevels } from '../../viewer/src/rules/projections/across.ts'
 import { evidenceLabel, levelPage, summaryRows, variantRows } from '../../viewer/src/rules/projections/level.ts'
-import { ruleOption, ruleRows } from '../../viewer/src/rules/projections/rules.ts'
+import { detectionText, parseVersionLabels, ruleOption, ruleRows } from '../../viewer/src/rules/projections/rules.ts'
 import { cellText, tableOf } from '../../viewer/src/rules/projections/tables.ts'
 
 const ANY = ['DDA', 'DIA', 'unknown'].flatMap(acquisition_method =>
@@ -53,15 +53,35 @@ const LEVELS = [
 test('cells drop empty values and tables drop columns empty in every row', () => {
   assert.equal(cellText({ mode: 'error', by: null, best: null, sum: [] }), 'mode=error')
   assert.equal(cellText({ outer: { inner: 1 } }), 'outer={inner=1}')
+  assert.equal(cellText({ delimiter: ';', site_base: 1 }), 'delimiter=; · site_base=1', 'a value ; never reads as a separator')
+  assert.equal(cellText({ columns: ['a', 'b'], mode: 'x' }), 'columns=a; b · mode=x')
   assert.deepEqual(tableOf([{ a: 1, b: null }, { c: [], a: 2 }], ['c', 'a']).columns, ['a'])
 })
 
 test('the Rules tab joins the values of a document\'s tables', () => {
   const [tool, other] = ruleRows(RULES).rows
-  assert.equal(tool.detection, 'required_columns=PG.TopN')
+  assert.equal(tool.detection, 'has PG.TopN')
+  assert.equal(tool.versions, '^2\\.', 'the pattern alone where apb-catalog names no label')
   assert.equal(other.shape, 'wide | long')
   assert.equal(other.extensions, '.tsv')
   assert.equal(other.preparation, 'join')
+})
+
+test('detection reads as what a report has and lacks, and which acquisition apb2 then assumes', () => {
+  assert.equal(detectionText({ required_columns: ['PG.TopN'], forbidden_columns: [], acquisition_method: { DDA_if_any_column: ['Ms1.Q.Value', 'Global.Ms1.Q.Value'], otherwise: 'DIA' } }),
+    'has PG.TopN · DDA if it has Ms1.Q.Value or Global.Ms1.Q.Value, otherwise DIA')
+  assert.equal(detectionText({ required_columns: [], forbidden_columns: ['E.Errors', 'EG.LibraryQvalue'], acquisition_method: { DDA_if_any_column: [], otherwise: 'unknown' } }),
+    'lacks E.Errors, EG.LibraryQvalue · acquisition method unknown')
+  assert.equal(detectionText({ required_columns: ['A'], new_field: 1 }), 'has A · new_field=1', 'a field it does not know is shown as stored')
+  assert.equal(detectionText(undefined), '')
+})
+
+test('apb-catalog\'s version labels stand beside the pattern, by software and pattern', () => {
+  const labels = parseVersionLabels('software,version,software_version_pattern\nTOOL,2.x,^2\\.\nOTHER,"1.5, 1.6",^2\\.\n')
+  assert.equal(ruleRows(RULES, labels).rows[0].versions, '2.x (^2\\.)')
+  assert.deepEqual([ruleOption(RULES[0], labels).version, ruleOption(RULES[1], labels).version], ['2.x', ''])
+  assert.equal(levelRows(RULES, LEVELS.slice(0, 1), labels).rows[0].versions, '2.x (^2\\.)')
+  assert.equal(parseVersionLabels('<!doctype html><p>not found</p>').size, 0, 'a page that is not versions.csv gives no labels')
 })
 
 test('evidence labels name an acquisition method alone when every charge setting selects it', () => {
@@ -114,20 +134,36 @@ test('a level page has one tab per table: settings, variants, layers with the pr
   const [layers] = page[2].tables
   assert.deepEqual(layers.columns.map(column => column.field), ['name', 'primary', 'source', 'roles', 'type', 'missing_values'])
   assert.deepEqual(layers.rows.map(row => row.primary), ['primary', null, null])
-  assert.equal(page[0].tables[0].rows[0].value, 'DDA / DIA, unknown')
-  assert.ok(page.slice(0, -1).every(section => section.tables.length === 1 && section.json.length === 0))
   assert.equal(page.at(-1).json.length, 2)
-  assert.deepEqual(levelPage(LEVELS[0]).map(section => section.id), ['settings', 'layers', 'var', 'obs', 'modifications', 'stored'])
+  const single = levelPage(LEVELS[0])
+  assert.deepEqual(single.map(section => section.id), ['settings', 'layers', 'var', 'obs', 'modifications', 'stored'])
+  assert.ok(single.slice(0, -1).every(section => section.tables.length === 1 && section.json.length === 0))
+  assert.deepEqual(single.slice(0, -1).map(section => section.tables[0].title), ['Settings', 'Quantity layers', 'Feature table (var)', 'Sample table (obs)', 'Modification map'])
+})
+
+test('a level with several declarations shows every declaration\'s tables, each named by what selects it', () => {
+  const page = levelPage(LEVELS[1])
+  for (const section of page.filter(section => !['variants', 'stored'].includes(section.id))) {
+    assert.deepEqual(section.tables.map(table => table.title), [`${section.label}, selected by DDA`, `${section.label}, selected by DIA, unknown`])
+    assert.equal(section.tables[1].description, '', 'the description once, above the first')
+    assert.deepEqual(section.tables[1].legend, [])
+  }
+  const [dda, dia] = page.find(section => section.id === 'layers').tables
+  assert.deepEqual([dda, dia].map(table => table.rows.find(row => row.primary === 'primary').name), ['Ms1', 'Precursor'], 'not the first declaration\'s layers alone')
+  const settings = page[0].tables.map(table => table.rows[0])
+  assert.deepEqual(settings, [{ setting: 'selected by', value: 'DDA' }, { setting: 'selected by', value: 'DIA, unknown' }])
 })
 
 test('the rule list names a rule by software and versions, then its levels and input', () => {
   assert.deepEqual(ruleOption(RULES[1]), {
     rule: 'other/rules.json',
     software: 'OTHER',
+    version: '',
     versions: '^.*$',
     levels: ['peptidoform_ion'],
     details: ['peptidoform_ion', 'DDA · wide | long · .tsv · parameter file none']
   })
+  assert.match(ruleOption({ ...RULES[1], software_name: 'pb_custom' }).details.at(-1), /ProteoBench's Custom format/, 'a software name that needs a word gets one')
 })
 
 test('the tabs across rules give one row per declaration and name it only where a level has several', () => {

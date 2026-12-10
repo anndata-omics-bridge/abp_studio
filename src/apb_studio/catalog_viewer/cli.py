@@ -1,7 +1,8 @@
 """Show apb-catalog's bundle: stored tables, answers and the software versions APB2 supports.
 
 The viewer reads the bundle through apb-catalog-ts and computes nothing on the server: `view`
-serves the viewer at / and the bundle at /data/ as files, and `publish` writes the same layout.
+serves the viewer at / and the bundle at /data/ as files, and `publish` writes the same layout,
+with the test bundle's synthetic results under /results/ for the API console.
 """
 
 from __future__ import annotations
@@ -28,6 +29,10 @@ def default_bundle() -> Path:
     """apb-catalog's ``make bundle`` output, beside the Studio checkout that holds the test data."""
     workspace = load_settings().test_data_root.parent.parent
     return workspace / "apb-catalog" / "build" / "apb-catalog-bundle"
+
+
+TEST_BUNDLE_NAME = "apb-catalog-test-bundle"
+"""The test bundle ``make bundle`` writes beside the bundle; its results feed the API console."""
 
 
 def _bundle(bundle: Path | None) -> Path:
@@ -59,10 +64,19 @@ def publish(
         Path | None,
         Parameter(help="The bundle folder; defaults to apb-catalog's make bundle output"),
     ] = None,
+    test_bundle: Annotated[
+        Path | None,
+        Parameter(
+            help="The test bundle whose results.tar.gz the API console reads; defaults to "
+            f"{TEST_BUNDLE_NAME} beside the bundle"
+        ),
+    ] = None,
 ) -> None:
-    """Copy the catalog viewer into SITE and the bundle into SITE/data for a plain file server."""
+    """Copy the viewer into SITE, the bundle into SITE/data and its results into SITE/results."""
+    source = _bundle(bundle)
+    tests = test_bundle if test_bundle is not None else source.parent / TEST_BUNDLE_NAME
     try:
-        publish_site(_bundle(bundle), WEB_ROOT, site.resolve())
+        publish_site(source, tests.resolve(), WEB_ROOT, site.resolve())
     except ValueError as error:
         raise SystemExit(str(error)) from None
     logger.info("Published the catalog viewer to {}", site)

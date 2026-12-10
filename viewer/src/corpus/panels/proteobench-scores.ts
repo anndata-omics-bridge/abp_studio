@@ -6,7 +6,8 @@ import { completenessCutoffs, ionScorePoints, scoreGroups } from '../scores.js'
 import { node } from '../render/dom.js'
 import { PLOT_CONFIG } from '../render/plotly.js'
 import { renderTabs } from '../render/tabs.js'
-import { SCORE_COLORS, ionScoreFigure } from '../render/score-facets.js'
+import { ionScoreFigure } from '../render/score-facets.js'
+import { softwareColor, softwareColors } from '../render/software-colors.js'
 
 const GROUP_LABELS: Record<ScoreGroup, string> = { main: 'Main scores', other: 'Other scores' }
 
@@ -64,6 +65,7 @@ export function createProteobenchScoresPanel (host: HTMLElement) {
           const selected = points.filter(point => point.metric === chosen[kind])
           count.textContent = `${selected.length} datasets`
           plot.dataset.score = chosen[kind]
+          plot.setAttribute('role', 'img')
           plot.setAttribute('aria-label', `Ions scored versus ${chosen[kind]}`)
           const figure = ionScoreFigure(selected, software)
           void Plotly.react(plot, figure.traces, { ...figure.layout, height: 480 }, PLOT_CONFIG)
@@ -104,11 +106,12 @@ export function createProteobenchScoresPanel (host: HTMLElement) {
     const total = groups.reduce((sum, item) => sum + item.metrics.length, 0)
     host.append(controls, node('p', `${scored} of ${rows.length} datasets scored · ${total} scores`, 'score-counts'))
     const legend = node('div', '', 'score-legend')
-    for (const [index, name] of software.entries()) {
+    const colors = softwareColors(software)
+    for (const name of software) {
       if (!points.some(point => point.software === name)) continue
       const entry = node('span', name)
       const swatch = node('i', '')
-      swatch.style.backgroundColor = SCORE_COLORS[index % SCORE_COLORS.length]
+      swatch.style.backgroundColor = softwareColor(colors, name)
       entry.prepend(swatch)
       legend.append(entry)
     }

@@ -202,8 +202,9 @@ export function layerTable (layer: LayerValues | null, feature = 'feature'): Row
 /** Ready-made snippets, each a question the API answers. */
 export const EXAMPLES: Array<{ category: string; label: string; code: string }> = [
   {
-    category: 'Data', label: 'DIA-NN: the whole var table of a converted result',
-    code: `// Read a converted DIA-NN 2.x result, as R's read_parsed_levels does.
+    category: 'Data', label: 'DIA-NN: the whole var table of a synthetic result',
+    code: `// Read a synthetic DIA-NN 2.x result, as R's read_parsed_levels does: example data apb-catalog
+// builds for its tests from APB2's rules, not a real run.
 const diann = await read_parsed_levels(result('diann_v2-peptidoform_ion'))
 // Its ion level's whole var table: every column, the vendor's own included.
 diann.levels.get('peptidoform_ion').var()
@@ -211,7 +212,8 @@ diann.levels.get('peptidoform_ion').var()
   },
   {
     category: 'Data', label: 'DIA-NN: the intensity layer, found by term',
-    code: `const diann = await read_parsed_levels(result('diann_v2-peptidoform_ion'))
+    code: `// A synthetic DIA-NN 2.x result: example data, not a real run.
+const diann = await read_parsed_levels(result('diann_v2-peptidoform_ion'))
 // Wrap the result in a catalog: the abundance set names its fields.
 const catalog = new DataCatalog(bundle, diann, ['abundance_alpha'])
 // The term intensity on ions: the catalog finds DIA-NN's column for it and reads it.
@@ -220,16 +222,16 @@ const intensity = await catalog.levels.get('peptidoform_ion').layers.get('intens
 layerTable(intensity)`
   },
   {
-    category: 'Data', label: 'MaxQuant: the same, on a converted MaxQuant result',
-    code: `// The same code on a MaxQuant result: the term stays intensity, the column is MaxQuant's.
+    category: 'Data', label: 'MaxQuant: the same, on a synthetic MaxQuant result',
+    code: `// The same code on a synthetic MaxQuant result: the term stays intensity, the column is MaxQuant's.
 const maxquant = await read_parsed_levels(result('maxquant_wide-peptidoform_ion'))
 const catalog = new DataCatalog(bundle, maxquant, ['abundance_alpha'])
 const intensity = await catalog.levels.get('peptidoform_ion').layers.get('intensity')
 layerTable(intensity)`
   },
   {
-    category: 'Data', label: 'The converted results, and one of them read',
-    code: `// results: the names of the converted APB results served with this page (synthetic data),
+    category: 'Data', label: 'The synthetic results, and one of them read',
+    code: `// results: the names of the synthetic APB results served with this page, example data, not real runs,
 // each <software>_<version>-<level>. result(name) gives the address read_parsed_levels reads.
 return results
 

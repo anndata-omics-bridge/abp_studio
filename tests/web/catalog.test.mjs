@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { appFields, coverage, keyColumns } from '../../viewer/src/catalog/projections/coverage.ts'
-import { softwareList, versionEntries } from '../../viewer/src/catalog/projections/software.ts'
+import { fieldCount, softwareList, versionEntries } from '../../viewer/src/catalog/projections/software.ts'
 import { cellText, chosen, levelsOf, parseResources, storedView, tableOf } from '../../viewer/src/catalog/projections/tables.ts'
 
 const DATAPACKAGE = {
@@ -142,6 +142,19 @@ test('a set\'s keys become columns, each cell naming the column a software versi
   assert.deepEqual(keys, [{ name: 'q_value', description: 'q_value, stage=identification, in layers' }])
 })
 
+test('a key\'s legend names only what all its rows share, and which qualifiers vary between versions', () => {
+  const field = { set: 'abundance', software: 'WOMBAT', level: 'protein', table: null, key: 'intensity_norm_settings', kind: 'intensity', 'qualifier.normalization': 'run_setting', producer: null, requirement: null, needs: null, verdict: null }
+  const rows = [
+    { ...field, version: '1.x', slot: 'layers', name: 'PG_Normalised', 'qualifier.aggregation': 'top_n', 'qualifier.ms_level': 'ms2' },
+    { ...field, version: '2.x', slot: 'layers', name: 'LFQ', 'qualifier.aggregation': 'maxlfq', 'qualifier.ms_level': 'ms2' },
+    { ...field, version: '3.x', slot: 'var', name: null, requirement: 'recommended', 'qualifier.aggregation': null, 'qualifier.ms_level': null }
+  ]
+  assert.deepEqual(keyColumns(rows).keys, [{
+    name: 'intensity_norm_settings',
+    description: 'intensity, ms_level=ms2, normalization=run_setting, in layers or var; aggregation varies by software version'
+  }], 'not the first row\'s aggregation=top_n, and a missing row\'s empty qualifiers do not count')
+})
+
 test('a required key a version lacks reads missing, and a version with no fields keeps its row', () => {
   const { table } = keyColumns(COVERAGE.filter(row => row.set === 'apb'))
   assert.deepEqual(table.columns, ['software', 'version', 'level', 'decoy', 'group'])
@@ -174,12 +187,23 @@ test('coverage judges each version and level once and names what it misses', () 
 
 test('a software version lists the levels its entries name, and a clicked row lists exactly the entries it counts', () => {
   const list = softwareList(VERSIONS, LONG, LONG.filter(row => row.set === 'apb'))
-  assert.deepEqual(list.columns, ['software', 'version', 'software_version_pattern', 'level', 'entries'])
-  assert.deepEqual(list.rows.map(row => [row.version, row.level, row.entries]), [['1.x', 'protein', 0], ['2.x', 'protein', 0]])
+  assert.deepEqual(list.columns, ['software', 'version', 'software_version_pattern', 'level', 'fields'])
+  assert.deepEqual(list.rows.map(row => [row.version, row.level, row.fields]), [['1.x', 'protein', 0], ['2.x', 'protein', 0]])
   const every = softwareList(VERSIONS, LONG, LONG)
-  assert.deepEqual(every.rows.map(row => row.entries), [1, 1])
+  assert.deepEqual(every.rows.map(row => row.fields), [1, 1])
   const entries = versionEntries(tableOf(LONG), every.rows[1])
-  assert.equal(entries.rows.length, every.rows[1].entries, 'as many rows as the count says')
+  assert.equal(fieldCount(entries.rows), every.rows[1].fields, 'as many fields as the count says')
   assert.deepEqual(entries.rows.map(row => row.entry_id), ['a'])
   assert.deepEqual(entries.columns, ['set', 'slot', 'name', 'entry_id'], 'no columns the version and level fix, none left empty')
+})
+
+test('a field several sets catalog counts once, and its entries stay one per set', () => {
+  const twice = [
+    ...LONG,
+    { set: 'entrapment', source: 'WOMBAT', version: '2.x', software_version_pattern: '^2\\.', level: 'protein', slot: 'layers', table: null, name: 'Q', entry_id: 'f' },
+    { set: 'entrapment', source: 'WOMBAT', version: '2.x', software_version_pattern: '^2\\.', level: 'protein', slot: 'var', table: null, name: 'Q', entry_id: 'g' }
+  ]
+  const [, wombat2] = softwareList(VERSIONS, twice, twice).rows
+  assert.equal(wombat2.fields, 2, 'Q in layers twice is one field; Q in var is another')
+  assert.equal(versionEntries(tableOf(twice), wombat2).rows.length, 3)
 })

@@ -1,5 +1,6 @@
 import { LitElement, html } from '../../shared/lit.js'
 import type { TemplateResult } from '../../shared/lit.js'
+import type { SiteLink } from '../../shared/site.js'
 import type { RuleOption, Tab, TabId } from '../types.js'
 
 /** The Document view of the Rule tab, beside its levels. */
@@ -21,7 +22,9 @@ export class RulesApp extends LitElement {
     sections: { type: Array },
     section: { type: String },
     levels: { type: Array },
-    level: { type: String }
+    level: { type: String },
+    links: { type: Array },
+    documents: { type: String }
   }
 
   tab: TabId = 'rules'
@@ -41,6 +44,10 @@ export class RulesApp extends LitElement {
   levels: string[] = []
   /** The level picked for the tabs across rules; empty for every level. */
   level = ''
+  /** apb2's documentation and commit, then the links the published site puts beside the viewer. */
+  links: SiteLink[] = []
+  /** Where the bundle keeps each packaged rules.json as a file, by its rule path. */
+  documents = ''
 
   createRenderRoot (): this { return this }
 
@@ -101,13 +108,16 @@ export class RulesApp extends LitElement {
         <nav class="rule-list" aria-label="Parsing rules">
           ${this.rules.map(option => html`
             <button class="rule-entry" aria-current=${String(option.rule === this.rule)} @click=${() => { this.open(option.rule) }}>
-              <span class="rule-software">${option.software} <code>${option.versions}</code></span>
+              <span class="rule-software">${option.software} ${option.version} <code>${option.versions}</code></span>
               <span class="rule-path">${option.rule}</span>
               ${option.details.map(line => html`<span class="rule-detail">${line}</span>`)}
             </button>
           `)}
         </nav>
         <div class="rule-main">
+          ${this.documents === '' || this.rule === ''
+            ? ''
+            : html`<p class="rule-file"><code>${this.rule}</code> <a href=${new URL(this.rule, this.documents).href} target="_blank" rel="noopener noreferrer">raw rules.json</a></p>`}
           <nav class="tabs levels" role="tablist" aria-label="Levels of the rule">
             ${views.map(view => html`
               <button role="tab" aria-selected=${String(this.view === view)} @click=${() => this.show(view)}>${view === DOCUMENT ? 'rules.json' : view}</button>
@@ -131,9 +141,13 @@ export class RulesApp extends LitElement {
     const open = this.tabs.find(({ id }) => id === this.tab)
     return html`
       <header class="masthead">
-        <h1>APB Parsing Rules</h1>
+        <h1>apb-rules</h1>
         <span class="status ${this.error ? 'error' : ''}">${this.error || this.status}</span>
       </header>
+      <p class="lead">
+        A parsing rule is the rules.json that tells apb2 how to read one quantification tool's report: which columns become the samples, the features and the quantity layers, level by level.
+        ${this.links.length > 0 ? html`<span class="links">${this.links.map(link => html`<a href=${link.href}>${link.label}</a>`)}</span>` : ''}
+      </p>
       <nav class="tabs" role="tablist" aria-label="Views">
         ${this.tabs.map(({ id, label }) => html`
           <button role="tab" aria-selected=${String(this.tab === id)} @click=${() => this.select(id)}>${label}</button>

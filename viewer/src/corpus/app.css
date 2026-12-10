@@ -76,6 +76,37 @@ corpus-app {
   font-weight: 650;
 }
 
+.lead {
+  margin: 0;
+  padding: 8px 16px 0;
+  color: var(--muted);
+  background: var(--panel);
+}
+
+.lead .links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-left: 12px;
+}
+
+.lead .error {
+  margin-left: 12px;
+  color: var(--error);
+}
+
+/* A long table scrolls inside its own box rather than stretching the page. */
+.table-scroll {
+  max-height: 60vh;
+  overflow: auto;
+  border: 1px solid var(--line);
+}
+
+.table-scroll .scientific-table th {
+  position: sticky;
+  top: 0;
+}
+
 .catalog-title {
   flex: 1;
   color: var(--muted);
@@ -329,12 +360,11 @@ section.view h2 {
   font-size: 16px;
 }
 
+/* Headings carry software, score and tool names, so they keep the case they are written in. */
 section.view h3 {
   margin: 12px 0 6px;
   font-size: 13px;
   color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
 section.view pre,
@@ -350,11 +380,9 @@ pre {
   font-size: 12px;
 }
 
+/* Sub-tabs wrap onto further rows, so every tab stays in sight at any width. */
 .subtabs {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: thin;
+  flex-wrap: wrap;
 }
 
 .subtabs button {
@@ -462,6 +490,30 @@ summary {
 
 .chart {
   min-height: 320px;
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0 0 8px;
+  font-size: 12px;
+}
+
+.chart-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chart-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.chart-steps {
+  color: var(--muted);
 }
 
 .scale-controls {
@@ -790,7 +842,6 @@ section.view .workspace-sidebar h2 {
 
 .file-list-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 0 7px; }
 .file-list-icon { flex: 0 0 auto; font-size: 16px; line-height: 1; }
-.file-list-module { min-width: 0; color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
 
 .file-list-context {
   font-size: 11px;

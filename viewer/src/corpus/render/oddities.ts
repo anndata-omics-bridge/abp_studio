@@ -1,4 +1,5 @@
 import type { DatasetOddities, OddityMetric, RunOddities } from '../types.js'
+import { attentionMetrics } from '../oddities.js'
 import { dataTable, jsonTree, node } from './dom.js'
 
 const STATUS_LABELS: Record<OddityMetric['status'], string> = {
@@ -26,8 +27,10 @@ export function renderOdditiesDetail (host: HTMLElement, report: DatasetOddities
   const metrics = [...report.metrics].sort(
     (left, right) => STATUS_ORDER.indexOf(left.status) - STATUS_ORDER.indexOf(right.status)
   )
-  const attention = metrics.filter(metric => metric.status === 'attention').length
-  host.append(node('p', `Source: ${report.source_step} (${report.source_status}) · ${attention} metrics need attention`, 'empty-note'))
+  const attention = attentionMetrics(report)
+  const entries = metrics.filter(metric => metric.status === 'attention').length
+  host.append(node('p', `Source: ${report.source_step} (${report.source_status}) · ${attention} ${attention === 1 ? 'metric needs' : 'metrics need'} attention` +
+    (entries > attention ? `, in ${entries} entries across levels` : ''), 'empty-note'))
   if (!metrics.length) {
     host.append(node('p', 'The displayed result records no summary metrics.', 'empty-note'))
     return
@@ -47,14 +50,14 @@ export function renderOdditiesSummary (host: HTMLElement, summary: RunOddities |
     host.append(node('p', 'Oddities have not been summarized for this run. A completed run produces the summary.', 'empty-note'))
     return
   }
-  host.append(node('p', 'All datasets in the selected run. Each metric column counts the datasets where that producer metric needs attention.', 'empty-note'))
+  host.append(node('p', 'All datasets in the selected run, counted in datasets. Each metric column counts the datasets where that metric needs attention at any level; the Datasets tab counts the metrics per dataset.', 'empty-note'))
   const columns = new Map<string, string>()
   for (const software of summary.software) {
     for (const item of software.affected) columns.set(`${item.record}/${item.name}`, `${item.label} (${item.record})`)
   }
   const keys = [...columns.keys()].sort()
   host.append(dataTable([
-    'Software', 'Datasets', 'Summarized', 'Needs attention', ...keys.map(key => columns.get(key) ?? key)
+    'Software', 'Datasets', 'Summarized', 'Datasets needing attention', ...keys.map(key => columns.get(key) ?? key)
   ], summary.software.map(software => {
     const counts = new Map(software.affected.map(item => [`${item.record}/${item.name}`, item.datasets]))
     return [

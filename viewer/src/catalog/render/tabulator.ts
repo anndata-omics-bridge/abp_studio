@@ -17,11 +17,19 @@ const DEFAULTS: Options = {
   columnDefaults: { headerHozAlign: 'left', resizable: true }
 }
 
-function definition (column: Column): ColumnDefinition {
+// A column whose every value is a web address shows each as a link.
+const WEB = /^https?:\/\/\S+$/
+
+function definition (column: Column, texts: string[]): ColumnDefinition {
+  const values = texts.filter(text => text !== '')
   return {
     title: column.title,
     field: column.field,
     minWidth: 90,
+    // Definitions and bases run long; a cell shows their start and its hover the whole text.
+    maxWidth: 360,
+    tooltip: true,
+    ...(values.length > 0 && values.every(text => WEB.test(text)) ? { formatter: 'link', formatterParams: { target: '_blank' } } : {}),
     ...(column.tooltip ? { headerTooltip: column.tooltip } : {}),
     ...(column.filter === 'list'
       ? { headerFilter: 'list', headerFilterParams: { valuesLookup: 'all', clearable: true } }
@@ -29,7 +37,8 @@ function definition (column: Column): ColumnDefinition {
   }
 }
 
-/** Mount one view as a titled section; `select` hears which of the view's rows was clicked. */
+/** Mount one view as a titled section; `select` hears which of the view's rows was clicked, or
+ * focused and opened with Enter. */
 export async function mountTable (host: HTMLElement, view: TableView, select?: (row: Row) => void): Promise<Tabulator> {
   const section = document.createElement('section')
   section.className = 'view'
@@ -65,13 +74,31 @@ export async function mountTable (host: HTMLElement, view: TableView, select?: (
     ...Object.fromEntries(view.columns.map(({ field }) => [field, cellText(row[field])])),
     [ROW]: index
   }))
-  const table = new TabulatorFull(body, { ...DEFAULTS, index: ROW, data, columns: view.columns.map(definition) })
+  const columns = view.columns.map(column => definition(column, view.rows.map(row => cellText(row[column.field]))))
+  // A row that opens something takes the keyboard focus, and remembers which of the view's rows it is.
+  const focusable: Options = select
+    ? {
+        rowFormatter: tableRow => {
+          const element = tableRow.getElement()
+          element.tabIndex = 0
+          element.dataset.row = String(tableRow.getIndex())
+        }
+      }
+    : {}
+  const table = new TabulatorFull(body, { ...DEFAULTS, ...focusable, index: ROW, data, columns })
   await new Promise<void>(resolve => table.on('tableBuilt', resolve))
   if (select) {
     table.on('rowClick', (_event, tableRow) => {
       const index: unknown = tableRow.getIndex()
       const row = typeof index === 'number' ? view.rows[index] : undefined
       if (row) select(row)
+    })
+    body.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' || !(event.target instanceof HTMLElement)) return
+      const row = view.rows[Number(event.target.closest<HTMLElement>('.tabulator-row')?.dataset.row)]
+      if (!row) return
+      event.preventDefault()
+      select(row)
     })
   }
   return table

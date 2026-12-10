@@ -10,8 +10,13 @@ export function validatedOddities (document: unknown, runId: string): RunOdditie
   return header as unknown as RunOddities
 }
 
-function attentionCount (report: DatasetOddities): number {
-  return report.metrics.filter(metric => metric.status === 'attention').length
+/**
+ * Metrics needing attention, each counted once however many levels report it: the unit the
+ * Oddities tab counts datasets by, so a dataset's count and the tab's columns agree.
+ */
+export function attentionMetrics (report: DatasetOddities): number {
+  return new Set(report.metrics.filter(metric => metric.status === 'attention')
+    .map(metric => `${metric.record}/${metric.name}`)).size
 }
 
 function partial (report: DatasetOddities | null | undefined): boolean {
@@ -21,7 +26,7 @@ function partial (report: DatasetOddities | null | undefined): boolean {
 export function oddityState (report: DatasetOddities | null | undefined): string {
   if (!report) return 'Not summarized'
   if (!report.available) return 'Unavailable'
-  if (attentionCount(report)) return 'Needs attention'
+  if (attentionMetrics(report)) return 'Needs attention'
   if (!report.metrics.length || partial(report)) return 'Partial coverage'
   return 'No recorded findings'
 }
@@ -32,12 +37,13 @@ export function withOddities (rows: DatasetRow[], summary: RunOddities | null): 
     const oddities = datasets.get(row.input_file) ?? null
     return {
       ...row, oddities, oddity_state: oddityState(oddities),
-      oddity_count: oddities?.available ? attentionCount(oddities) : null
+      oddity_count: oddities?.available ? attentionMetrics(oddities) : null
     }
   })
 }
 
 export function oddityCountLabel (row: DatasetRow): string {
   if (row.oddity_count == null) return row.oddity_state ?? 'Not summarized'
-  return `${row.oddity_count}${partial(row.oddities) ? ' · partial' : ''}`
+  const metrics = `${row.oddity_count} ${row.oddity_count === 1 ? 'metric' : 'metrics'}`
+  return `${metrics}${partial(row.oddities) ? ' · partial' : ''}`
 }

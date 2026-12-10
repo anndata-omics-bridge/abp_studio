@@ -14,22 +14,27 @@ function names (entry: Row, level: Row): boolean {
     entry.level === level.level
 }
 
+/** How many distinct fields the entries name: a layer or column several sets catalog counts once. */
+export function fieldCount (entries: Row[]): number {
+  return new Set(entries.map(entry => [entry.slot, entry.table, entry.name].map(cellText).join('/'))).size
+}
+
 /** Each software version's levels, as every set's entries name them, with the number of
- * the chosen entries naming each. */
+ * distinct fields the chosen entries name on each. */
 export function softwareList (versions: Table, every: Row[], chosen: Row[]): Table {
   const rows: Row[] = []
   for (const version of versions.rows) {
     const named = every.filter(entry => entry.source === version.software && entry.software_version_pattern === version.software_version_pattern)
     for (const level of new Set(named.map(entry => entry.level))) {
       const row = { ...version, level }
-      rows.push({ ...row, entries: chosen.filter(entry => names(entry, row)).length })
+      rows.push({ ...row, fields: fieldCount(chosen.filter(entry => names(entry, row))) })
     }
   }
-  return { columns: [...versions.columns, 'level', 'entries'], rows }
+  return { columns: [...versions.columns, 'level', 'fields'], rows }
 }
 
-/** The entries one software version and level counts, one row each, without the columns
- * the version and level fix or none of them fills. */
+/** The entries behind one software version and level's field count, one row per set and field,
+ * without the columns the version and level fix or none of them fills. */
 export function versionEntries (entries: Table, level: Row): Table {
   const rows = entries.rows.filter(entry => names(entry, level))
   const columns = entries.columns.filter(column => !CHOSEN.includes(column) && rows.some(row => cellText(row[column]) !== ''))

@@ -9,6 +9,7 @@ import { representationScores } from '../../viewer/src/corpus/scores.ts'
 import * as oddities from '../../viewer/src/corpus/oddities.ts'
 import { validatedSearchSettings } from '../../viewer/src/corpus/search-settings.ts'
 import { validatedIntermediateComparison } from '../../viewer/src/corpus/intermediate-comparison.ts'
+import { parsedViewLink, viewLinkUrl } from '../../viewer/src/corpus/view-link.ts'
 
 function deferred () {
   let resolve
@@ -20,7 +21,7 @@ function dataset (software, status = 'succeeded') {
   return {
     input_file: `inputs/${software}.tsv`, input_file_name: `${software}.tsv`,
     input_file_parent: 'inputs', input_file_size_bytes: 1024,
-    module: 'dda', software_name: software, status,
+    module: 'dda', software_name: software, label: `${software} · dda`, note: '', status,
     dataset: software, output_dir: `artifacts/${software}`, path: `${software}.json`,
     progress: `${software}.progress.json`, output_file: '', output_file_name: '',
     output_file_parent: '', output_file_size_bytes: null, output_file_format: null, output_files: [],
@@ -52,6 +53,7 @@ function controller (options = {}) {
   let settingsDirectory = ''
   let detailResets = 0
   const timers = new Map()
+  const addresses = []
   const hosts = new Map()
   let timerId = 0
   let activeMounts = 0
@@ -65,7 +67,7 @@ function controller (options = {}) {
     }
   }
   const detail = {
-    columns: () => [], reset () { detailResets += 1 },
+    columns: () => [], reset () { detailResets += 1 }, opened: () => ({ dataset: '', tab: '', level: '' }),
     async refresh (all, visible = all) { details.push({ all, visible }) }
   }
   const visualizations = { async render (views) { charts.push(views) }, resize () {} }
@@ -84,6 +86,9 @@ function controller (options = {}) {
     readInputKinds: options.readInputKinds ?? (async () => ({})),
     readStore: options.readStore ?? (async () => null),
     readStoreJson: options.readStoreJson ?? (async () => null),
+    readProteobenchReferences: options.readProteobenchReferences ?? (async () => new Map()),
+    parsedViewLink, viewLinkUrl,
+    history: { replaceState (_state, _title, address) { addresses.push(address) } },
     validatedToolTimings: () => null,
     async mountTable (_target, rows) {
       mounts.push(rows)
@@ -97,6 +102,7 @@ function controller (options = {}) {
       }
     },
     window: {
+      location: { href: 'http://127.0.0.1:8766/' },
       setTimeout (callback) { timers.set(++timerId, callback); return timerId },
       clearTimeout (id) { timers.delete(id) },
       requestAnimationFrame (callback) { callback() }, scrollTo () {}
@@ -108,7 +114,7 @@ function controller (options = {}) {
   const api = runInNewContext(`${source}\n({ state, renderSelection, refresh, refreshRun, loadRun })`, context)
   api.state.manifest = manifest()
   return {
-    ...api, app, detail, visualizations, settings, mounts, replacements, details, charts, timers, settingsRuns, scores, comparisons,
+    ...api, app, detail, visualizations, settings, mounts, replacements, details, charts, timers, settingsRuns, scores, comparisons, addresses,
     maxActiveMounts: () => maxActiveMounts,
     detailResets: () => detailResets,
     settingsDirectory: () => settingsDirectory
@@ -126,6 +132,7 @@ function savedRows (viewer, rows) {
     input_file: row.input_file, software_name: row.software_name, module: row.module,
     input_file_size_bytes: String(row.input_file_size_bytes)
   }))
+  viewer.state.names = model.datasetNames(viewer.state.corpus)
   viewer.state.reports = new Map(rows.map(row => [row.path, row.record]))
 }
 
@@ -189,6 +196,7 @@ test('refresh requests wait for the current load and settle on the latest reques
     },
     async readStore (path, kind) {
       if (manifests.has(path)) return manifests.get(path)
+      if (path.endsWith('/operation.json')) return { status: 'running', updated_at: '2026-12-10T10:00:00Z' }
       if (kind === 'csv') return []
       if (path.endsWith('/settings.json')) {
         if (path.includes('/first/')) {
@@ -218,8 +226,10 @@ test('refresh requests wait for the current load and settle on the latest reques
   assert.equal(viewer.app.runValue, paths[2])
   assert.deepEqual(Array.from(viewer.app.runs.find(run => run.path === paths[2]).outputExtensions), ['.h5ad'])
   assert.deepEqual(viewer.settingsRuns, [paths[0], paths[2]].map(path => path.replace('/run.json', '')))
-  assert.equal(viewer.timers.size, 1, 'one polling timer resumes after the latest run settles')
+  assert.equal(viewer.timers.size, 1, 'one polling timer resumes while the latest run is running')
   assert.equal(viewer.app.error, '')
+  assert.equal(viewer.addresses.at(-1), `http://127.0.0.1:8766/#run=${encodeURIComponent(paths[2].replace('/run.json', ''))}&tab=insights&insight=results`,
+    'the address names the view shown')
 })
 
 test('run overview output extensions follow all current reports independently of row filters', async () => {
@@ -307,6 +317,7 @@ test('a failed run load clears previous evidence and retries the new combination
   viewer.state.requested = newPath
   await viewer.refresh(viewer.app, viewer.detail, viewer.settings, viewer.visualizations, viewer.scores)
   assert.match(viewer.app.error, /Run execution settings are missing/)
+  assert.equal(viewer.timers.size, 1, 'a failed read is retried')
   assert.equal(viewer.app.runValue, newPath)
   assert.equal(viewer.state.run, newDirectory)
   assert.equal(viewer.state.manifest, null)
@@ -327,7 +338,27 @@ test('a failed run load clears previous evidence and retries the new combination
   assert.equal(viewer.settingsDirectory(), newDirectory)
   assert.deepEqual(inputFiles(viewer.app.datasets), [newRow.input_file])
   assert.deepEqual(viewer.charts.at(-1), model.chartViews([newRow], new Map(), new Map()))
+  assert.equal(viewer.timers.size, 0, 'a run without a running operation is read once, not polled')
+})
+
+test('polling continues only while the shown run is running', async () => {
+  const path = 'corpus/routine/convert/hdf5/run.json'
+  let status = 'running'
+  const viewer = controller({
+    async readCatalog () { return { runs: [path] } },
+    async readStore (file, kind) {
+      if (file === path) return manifest()
+      if (file.endsWith('/operation.json')) return { status, updated_at: status }
+      if (kind === 'csv') return []
+      return file.endsWith('/settings.json') ? { sources: [] } : null
+    }
+  })
+  viewer.state.manifest = null
+  await viewer.refresh(viewer.app, viewer.detail, viewer.settings, viewer.visualizations, viewer.scores)
   assert.equal(viewer.timers.size, 1)
+  status = 'succeeded'
+  await viewer.refresh(viewer.app, viewer.detail, viewer.settings, viewer.visualizations, viewer.scores)
+  assert.equal(viewer.timers.size, 0, 'a finished run stops polling')
 })
 
 function unreadRun (count, hold = null) {

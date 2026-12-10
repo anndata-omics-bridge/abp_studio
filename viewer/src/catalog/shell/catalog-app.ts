@@ -1,22 +1,23 @@
 import { LitElement, html, nothing } from '../../shared/lit.js'
 import type { TemplateResult } from '../../shared/lit.js'
+import type { SiteLink } from '../../shared/site.js'
 import type { Filter, Tab, TabGroup } from '../types.js'
 
-// The groups of tabs, each with what it holds: the catalog's tables first, then the views
-// computed from them, then the editor demo.
+// The groups of tabs, each with what it holds: the views that answer a reader's questions first,
+// then the stored tables they are computed from, then the editor and console demos.
 const GROUPS: Array<{ group: TabGroup; label: string; description: string }> = [
-  {
-    group: 'tables',
-    label: 'Catalog',
-    description: 'The catalog as the bundle stores it: one CSV table per tab, each column described in datapackage.json; ' +
-      '[PK] marks a primary key, [K] part of one, [FK] part of a foreign key. The views are computed from these tables.'
-  },
   {
     group: 'views',
     label: 'Catalog Views',
     description: 'Computed from the catalog tables, one question each. Overview: which sets are there? ' +
       'Meanings: what does each software version call each key? Coverage: what does a converted result lack? ' +
       'Long table: which entries apply to which software version? Software: which versions does APB2 convert, and which cataloged columns does each write?'
+  },
+  {
+    group: 'tables',
+    label: 'Catalog',
+    description: 'The catalog as the bundle stores it: one CSV table per tab, each column described in datapackage.json; ' +
+      '[PK] marks a primary key, [K] part of one, [FK] part of a foreign key. The views are computed from these tables.'
   },
   {
     group: 'editor',
@@ -29,9 +30,34 @@ const GROUPS: Array<{ group: TabGroup; label: string; description: string }> = [
     group: 'console',
     label: 'API console (demo)',
     description: 'A demo: run JavaScript against apb-catalog-ts, the TypeScript API, on the loaded bundle. ' +
-      'Pick an example or write your own; rows come back as a table, anything else as JSON. The editor\'s tables are there as editor.'
+      'Pick an example or write your own; rows come back as a table, anything else as JSON. The editor\'s tables are there as editor. ' +
+      'The converted results it reads are synthetic examples apb-catalog builds for its tests, not real runs.'
   }
 ]
+
+// What the pickers' codes mean, in one line each under the picker.
+const NOTES: Record<string, string> = {
+  Set: 'A set ending in _alpha is an early version: its terms and mappings may still change.',
+  Slot: 'obs: one value per sample · var: one per feature · layers: one per sample and feature · varm: tables an app adds per feature.'
+}
+
+/** Arrow keys move along a tablist, as the ARIA tabs pattern has it: the next or previous tab, at
+ * either end the other end, is focused and chosen; Home and End choose the first and last. */
+function arrows (event: KeyboardEvent): void {
+  const list = event.currentTarget
+  if (!(list instanceof HTMLElement)) return
+  const vertical = list.getAttribute('aria-orientation') === 'vertical'
+  const steps: Record<string, number> = vertical ? { ArrowDown: 1, ArrowUp: -1 } : { ArrowRight: 1, ArrowLeft: -1 }
+  const tabs = [...list.querySelectorAll<HTMLButtonElement>(':scope > [role="tab"]')]
+  const at = tabs.findIndex(tab => tab === document.activeElement)
+  if (at === -1) return
+  const step = steps[event.key]
+  const next = tabs[event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : step === undefined ? -1 : (at + step + tabs.length) % tabs.length]
+  if (!next) return
+  event.preventDefault()
+  next.focus()
+  next.click()
+}
 
 // The light-DOM shell emits intent. Composition supplies the tabs and their contents.
 export class CatalogApp extends LitElement {
@@ -45,7 +71,8 @@ export class CatalogApp extends LitElement {
     locations: { type: Array },
     set: { type: String },
     level: { type: String },
-    location: { type: String }
+    location: { type: String },
+    links: { type: Array }
   }
 
   tab = 'overview'
@@ -58,6 +85,8 @@ export class CatalogApp extends LitElement {
   set = ''
   level = ''
   location = ''
+  /** Links the published site puts beside the viewer, such as back to its landing page. */
+  links: SiteLink[] = []
 
   createRenderRoot (): this { return this }
 
@@ -108,9 +137,10 @@ export class CatalogApp extends LitElement {
     const choices = [...(every === null ? [] : [{ value: '', text: every }]), ...values.map(value => ({ value, text: value }))]
     return html`
       <h2>${label}</h2>
-      <nav class="tabs" role="tablist" aria-orientation="vertical" aria-label=${label}>
+      ${NOTES[label] === undefined ? '' : html`<p class="picker-note">${NOTES[label]}</p>`}
+      <nav class="tabs" role="tablist" aria-orientation="vertical" aria-label=${label} @keydown=${arrows}>
         ${choices.map(({ value, text }) => html`
-          <button role="tab" aria-selected=${String(value === chosen)} @click=${() => { pick(value) }}>${text}</button>
+          <button role="tab" aria-selected=${String(value === chosen)} tabindex=${value === chosen ? 0 : -1} @click=${() => { pick(value) }}>${text}</button>
         `)}
       </nav>
     `
@@ -132,18 +162,22 @@ export class CatalogApp extends LitElement {
     const current = this.tabs.find(({ id }) => id === this.tab)
     return html`
       <header class="masthead">
-        <h1>APB Catalog</h1>
+        <h1>apb-catalog</h1>
         <span class="status ${this.error ? 'error' : ''}">${this.error || this.status}</span>
       </header>
-      <nav class="tabs groups" role="tablist" aria-label="Views">
+      <p class="lead">
+        Which column holds which quantity, for each tool and version APB2 converts: apb-catalog maps each tool's columns to shared terms, in sets by topic such as abundance and confidence.
+        ${this.links.length > 0 ? html`<span class="links">${this.links.map(link => html`<a href=${link.href}>${link.label}</a>`)}</span>` : ''}
+      </p>
+      <nav class="tabs groups" role="tablist" aria-label="Views" @keydown=${arrows}>
         ${GROUPS.map(({ group, label }) => html`
-          <button role="tab" aria-selected=${String(this.group === group)} @click=${() => this.open(group)}>${label}</button>
+          <button role="tab" aria-selected=${String(this.group === group)} tabindex=${this.group === group ? 0 : -1} @click=${() => this.open(group)}>${label}</button>
         `)}
       </nav>
       <p class="group-description">${GROUPS.find(({ group }) => group === this.group)?.description ?? ''}</p>
-      <nav class="tabs" role="tablist" aria-label=${GROUPS.find(({ group }) => group === this.group)?.label ?? ''}>
+      <nav class="tabs" role="tablist" aria-label=${GROUPS.find(({ group }) => group === this.group)?.label ?? ''} @keydown=${arrows}>
         ${this.tabs.filter(tab => tab.group === this.group).map(({ id, label, state }) => html`
-          <button role="tab" aria-selected=${String(this.tab === id)} data-state=${state ?? nothing} title=${state ?? nothing} @click=${() => this.select(id)}>${label}</button>
+          <button role="tab" aria-selected=${String(this.tab === id)} tabindex=${this.tab === id ? 0 : -1} data-state=${state ?? nothing} title=${state ?? nothing} @click=${() => this.select(id)}>${label}</button>
         `)}
       </nav>
       <div class="workspace">

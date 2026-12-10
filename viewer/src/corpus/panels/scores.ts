@@ -5,7 +5,8 @@ import type { ReferenceScores, RepresentationSummary, ScoreComparison } from '..
 import { compareScores, referenceScores, scoreQuantities } from '../scores.js'
 import { node } from '../render/dom.js'
 import { PLOT_CONFIG } from '../render/plotly.js'
-import { SCORE_COLORS, scoreFacetFigure } from '../render/score-facets.js'
+import { scoreFacetFigure } from '../render/score-facets.js'
+import { softwareColor, softwareColors } from '../render/software-colors.js'
 import type { ScorePlotMode } from '../render/score-facets.js'
 import { artifactStorePath } from '../representation.js'
 import { fileUrl, sourceUrl } from '../lib/fetch.js'
@@ -148,11 +149,12 @@ export function createScoresPanel (host: HTMLElement, readReferences: ReadRefere
     }
     host.append(controls, node('p', `${comparison.matchedInputs} of ${rows.length} datasets paired · ${comparison.points.length} score pairs · ${comparison.unmatched.length} unmatched`, 'score-counts'))
     const legend = node('div', '', 'score-legend')
-    for (const [index, name] of software.entries()) {
+    const colors = softwareColors(software)
+    for (const name of software) {
       if (!comparison.points.some(point => point.software === name)) continue
       const entry = node('span', name)
       const swatch = node('i', '')
-      swatch.style.backgroundColor = SCORE_COLORS[index % SCORE_COLORS.length]
+      swatch.style.backgroundColor = softwareColor(colors, name)
       entry.prepend(swatch)
       legend.append(entry)
     }
@@ -167,6 +169,7 @@ export function createScoresPanel (host: HTMLElement, readReferences: ReadRefere
       const maxDelta = Math.max(...points.map(point => Math.abs(point.delta)))
       card.append(title, node('p', `${points.length} pairs · max |Δ| ${maxDelta.toPrecision(4)}`, 'score-delta'))
       const plot = node('div', '', 'score-plot')
+      plot.setAttribute('role', 'img')
       plot.setAttribute('aria-label', mode === 'ma' ? `${metric}: APB − ProteoBench versus mean score` : `${metric}: APB versus ProteoBench`)
       figures.set(plot, scoreFacetFigure(points, software, mode))
       card.append(plot)

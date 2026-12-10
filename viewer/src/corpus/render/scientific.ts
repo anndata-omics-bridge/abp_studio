@@ -207,6 +207,9 @@ async function renderLayer (host: HTMLElement, level: Level, layer: Layer): Prom
     chart.trace.x.length ? [chart.trace] : [],
     layerLayout(chart.xTitle, chart.yTitle, Boolean(chart.trace.x.length))
   )
+  const plot = chartHost.querySelector<HTMLElement>(':scope > .plotly-chart')
+  plot?.setAttribute('role', 'img')
+  plot?.setAttribute('aria-label', `${layer.name}: ${chart.yTitle} by ${chart.xTitle}`)
 }
 
 /** @param {HTMLElement} panel Visible panel. */

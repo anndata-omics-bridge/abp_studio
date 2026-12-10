@@ -10,10 +10,11 @@ interface ResourceChart {
 }
 interface TimingChart { key: string; title: string; points: TimingPoint[]; faceted: true }
 type Chart = ResourceChart | TimingChart
-interface TraceOptions { artifact?: boolean; stepSeries?: boolean; xAxis?: XAxis }
+interface TraceOptions { artifact?: boolean; stepSeries?: boolean; xAxis?: XAxis; colors?: Map<string, string> }
 
 import { node } from '../render/dom.js'
 import { renderPlot, resizeScalePlot } from '../render/plotly.js'
+import { softwareColor, softwareColors } from '../render/software-colors.js'
 import { timingFacetFigure } from '../render/timing-facets.js'
 import { xAxisChoices, xLabel, xValue } from '../render/x-axis.js'
 
@@ -21,12 +22,13 @@ import { xAxisChoices, xLabel, xValue } from '../render/x-axis.js'
 
 function chartLayout (xTitle: string, yTitle: string, hasData: boolean): Partial<Layout> {
   return {
-    height: 400,
-    margin: { l: 80, r: 16, t: 12, b: 110 },
+    height: 340,
+    margin: { l: 80, r: 16, t: 12, b: 50 },
     paper_bgcolor: 'rgba(0,0,0,0)',
     plot_bgcolor: 'rgba(0,0,0,0)',
     font: { family: 'system-ui, -apple-system, "Segoe UI", sans-serif', size: 11 },
-    legend: { orientation: 'h', x: 0.5, xanchor: 'center', y: -0.34 },
+    // The panel's HTML legend wraps with the page; Plotly's own kept a stale place after a resize.
+    showlegend: false,
     xaxis: { title: { text: xTitle }, automargin: true, zeroline: false },
     yaxis: { title: { text: yTitle }, automargin: true, zeroline: false },
     annotations: hasData
@@ -40,6 +42,32 @@ function chartLayout (xTitle: string, yTitle: string, hasData: boolean): Partial
           yref: 'paper'
         }]
   }
+}
+
+const MARKERS = ['circle', 'square', 'diamond', 'triangle-up', 'x', 'cross', 'star', 'triangle-down'] as const
+/** The legend's text for each marker shape, in MARKERS order. */
+const MARKER_GLYPHS = ['●', '■', '◆', '▲', '✕', '✚', '★', '▼']
+
+/** One legend for every chart of a view: software by colour and, where steps share a chart, step by shape. */
+function legendFor (points: ChartPoint[], colors: Map<string, string>, stepSeries: string[]): HTMLElement {
+  const legend = document.createElement('div')
+  legend.className = 'chart-legend'
+  const present = new Set(points.map(point => point.software_name))
+  for (const name of colors.keys()) {
+    if (!present.has(name)) continue
+    const key = node('span', '', 'chart-key')
+    const swatch = document.createElement('i')
+    swatch.className = 'chart-swatch'
+    swatch.style.background = softwareColor(colors, name)
+    key.append(swatch, name)
+    legend.append(key)
+  }
+  if (stepSeries.length > 1) {
+    const steps = node('span', 'Artifact size, step by shape:', 'chart-key chart-steps')
+    for (const [index, step] of stepSeries.entries()) steps.append(` ${MARKER_GLYPHS[index % MARKER_GLYPHS.length]} ${step}`)
+    legend.append(steps)
+  }
+  return legend
 }
 
 function traceSeries (points: ChartPoint[], stepSeries: boolean) {
@@ -57,8 +85,10 @@ function tracesFor (
   points: ChartPoint[],
   yField: PlotField,
   yLabel: string,
-  { artifact = false, stepSeries = false, xAxis = 'input_size_mib' }: TraceOptions = {}
+  { artifact = false, stepSeries = false, xAxis = 'input_size_mib', colors = softwareColors(points.map(point => point.software_name)) }: TraceOptions = {}
 ): PlotTrace[] {
+  // A software keeps its colour in every series; a step series tells steps apart by marker shape.
+  const steps = [...new Set(points.map(point => point.step))]
   return traceSeries(points, stepSeries).map(series => {
     const selected = points.filter(point =>
       point.software_name === series.software &&
@@ -72,7 +102,7 @@ function tracesFor (
       name: series.name,
       x: selected.map(point => xValue(point, xAxis)),
       y: selected.map(point => point[yField] ?? null),
-      text: selected.map(point => point.input_file),
+      text: selected.map(point => point.label),
       customdata: selected.map(point => [
         point.module,
         point.software_name,
@@ -82,7 +112,10 @@ function tracesFor (
         artifact ? (point.output_role ?? '') : '',
         artifact ? (point.output_path ?? '') : ''
       ]),
-      marker: { size: 8, opacity: 0.78 },
+      marker: {
+        size: 8, opacity: 0.78, color: softwareColor(colors, series.software),
+        symbol: MARKERS[Math.max(steps.indexOf(series.step), 0) % MARKERS.length]
+      },
       hovertemplate: `<b>%{text}</b><br>module=%{customdata[0]}<br>software=%{customdata[1]}<br>step=%{customdata[2]}<br>tool=%{customdata[3]}<br>status=%{customdata[4]}${artifact ? '<br>output role=%{customdata[5]}<br>output=%{customdata[6]}' : ''}<br>${xLabel(xAxis)}=%{x:${xAxis === 'input_size_mib' ? '.2f' : ',.0f'}}<br>${yLabel}=%{y:.2f}<extra>%{fullData.name}</extra>`
     }
   }).filter(trace => trace.x.length)
@@ -141,6 +174,8 @@ function chartsFor (view: ChartView, timingView: TimingView | null = null, xAxis
 function mountGrid (host: HTMLElement, view: ChartView, subtab: string, charts: Chart[], xAxis: XAxis) {
   const signature = JSON.stringify([view.key, subtab, xAxis, charts.map(chart => chart.key)])
   if (host.dataset.view === signature) return
+  const legend = document.createElement('div')
+  legend.className = 'chart-legend'
   const grid = document.createElement('div')
   grid.className = 'chart-grid'
   for (const chart of charts) {
@@ -151,23 +186,31 @@ function mountGrid (host: HTMLElement, view: ChartView, subtab: string, charts: 
     chartHost.dataset.chart = chart.key
     const plot = document.createElement('div')
     plot.className = 'plotly-chart'
+    plot.setAttribute('role', 'img')
+    plot.setAttribute('aria-label', chart.title)
     chartHost.append(plot)
     section.append(node('h3', chart.title), chartHost)
     grid.append(section)
   }
-  host.replaceChildren(grid)
+  host.replaceChildren(legend, grid)
   host.dataset.view = signature
 }
 
-/** Build the stateful visualization panel around its two shell hosts. */
+/**
+ * Build the stateful visualization panel around its two shell hosts. Charts draw only while
+ * the panel is shown: a chart drawn in a hidden tab gets Plotly's default 700 px width.
+ */
 export function createVisualizationPanel (tabs: HTMLElement, panel: HTMLElement) {
   let selectedKey = 'workflow'
   let views: ChartView[] = []
+  let colors = new Map<string, string>()
+  /** Set when views changed while the panel was hidden. */
+  let stale = false
   const selectedSubtabs = new Map<string, string>()
   const selector = tabs.parentElement?.querySelector<HTMLSelectElement>('#visualization-x-axis')
   if (!selector) throw new Error('Missing resource-profile x-axis selector')
   const axisSelect = selector
-  axisSelect.addEventListener('change', () => { void activate() })
+  axisSelect.addEventListener('change', () => { void draw() })
   // One scale pair per axis applies to every chart in the panel.
   const scales: AxisScales = { x: 'linear', y: 'linear' }
   const toolbar = axisSelect.closest<HTMLElement>('.visualization-toolbar')
@@ -182,7 +225,7 @@ export function createVisualizationPanel (tabs: HTMLElement, panel: HTMLElement)
         other.setAttribute('aria-pressed', String(scales[axisOf(other)] === other.dataset.scale))
       }
       scaleNote.hidden = scales.x !== 'log' && scales.y !== 'log'
-      void activate()
+      void draw()
     })
   }
 
@@ -217,7 +260,7 @@ export function createVisualizationPanel (tabs: HTMLElement, panel: HTMLElement)
         button.setAttribute('aria-controls', content.id)
         button.addEventListener('click', () => {
           selectedSubtabs.set(view.key, subtab.key)
-          void activate()
+          void draw()
         })
         button.addEventListener('keydown', event => {
           if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
@@ -251,7 +294,10 @@ export function createVisualizationPanel (tabs: HTMLElement, panel: HTMLElement)
     return { host: content, timingView, subtab: selected }
   }
 
-  async function activate () {
+  function visible () { return panel.closest('[hidden]') === null }
+
+  async function draw () {
+    stale = false
     const view = views.find(candidate => candidate.key === selectedKey) ?? views[0]
     if (!view) {
       panel.replaceChildren()
@@ -269,18 +315,23 @@ export function createVisualizationPanel (tabs: HTMLElement, panel: HTMLElement)
     const xAxis: XAxis = axisSelect.value === 'ion_variables' ? 'ion_variables' : 'input_size_mib'
     const charts = chartsFor(view, timingView, xAxis)
     mountGrid(host, view, subtab, charts, xAxis)
+    const points = charts.flatMap(chart => chart.points)
+    const stepSeries = charts.some(chart => !chart.faceted && chart.stepSeries)
+      ? [...new Set(view.outputs.map(point => point.step))] : []
+    host.querySelector('.chart-legend')?.replaceWith(legendFor(points, colors, stepSeries))
     try {
       await Promise.all(charts.map(chart => {
         const plot = host.querySelector<HTMLElement>(`[data-chart="${chart.key}"] > .plotly-chart`)
         if (!plot) throw new Error(`Missing resource-profile chart: ${chart.key}`)
         if (chart.faceted) {
-          const figure = timingFacetFigure(chart.points, xAxis)
+          const figure = timingFacetFigure(chart.points, xAxis, [...colors.keys()])
           return renderPlot(plot, figure.traces, figure.layout, scales)
         }
         const traces = tracesFor(chart.points, chart.field, chart.label, {
           artifact: chart.artifact,
           stepSeries: chart.stepSeries,
-          xAxis
+          xAxis,
+          colors
         })
         return renderPlot(plot, traces, chartLayout(chart.x, chart.y, Boolean(traces.length)), scales)
       }))
@@ -305,7 +356,7 @@ export function createVisualizationPanel (tabs: HTMLElement, panel: HTMLElement)
       button.tabIndex = -1
       button.addEventListener('click', () => {
         selectedKey = view.key
-        void activate()
+        void draw()
       })
       button.addEventListener('keydown', event => {
         if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
@@ -319,7 +370,7 @@ export function createVisualizationPanel (tabs: HTMLElement, panel: HTMLElement)
         if (!(next instanceof HTMLButtonElement)) return
         selectedKey = next.dataset.visualizationTab ?? 'workflow'
         next.focus()
-        void activate()
+        void draw()
       })
       return button
     }))
@@ -342,21 +393,29 @@ export function createVisualizationPanel (tabs: HTMLElement, panel: HTMLElement)
     axisSelect.dataset.choices = signature
   }
 
+  function resize () {
+    for (const host of panel.querySelectorAll<HTMLElement>('.chart')) {
+      resizeScalePlot(host)
+    }
+  }
+
   return {
-    /** @param {object[]} nextViews Workflow and step chart views. */
-    async render (nextViews: ChartView[]) {
+    /** Workflow and step chart views, coloured by the run's whole software list. */
+    async render (nextViews: ChartView[], software: string[]) {
       views = nextViews
+      colors = softwareColors(software)
       rebuildAxes()
       if (!views.some(view => view.key === selectedKey)) selectedKey = 'workflow'
       rebuildTabs()
-      await activate()
+      if (visible()) await draw()
+      else stale = true
     },
 
-    /** Resize every mounted Plotly chart after revealing its tab. */
-    resize () {
-      for (const host of panel.querySelectorAll<HTMLElement>('.chart')) {
-        resizeScalePlot(host)
-      }
+    /** After revealing the panel: draw what changed while it was hidden, else fit the charts. */
+    async activate () {
+      if (!visible()) return
+      if (stale) await draw()
+      else resize()
     }
   }
 }

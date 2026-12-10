@@ -1,5 +1,7 @@
 import type { Field, Row, RuleDocument, RuleLevel, Table, Value } from '../types.js'
 import { COLUMN_COLUMNS, COLUMN_FIELDS, columnRows, evidenceLabel, LAYER_COLUMNS, LAYER_FIELDS, layerRows } from './level.js'
+import type { VersionLabels } from './rules.js'
+import { versionsText } from './rules.js'
 import { tableOf } from './tables.js'
 
 // The tabs across rules: every rule level, every layer, every column, optionally of one level.
@@ -11,7 +13,7 @@ const WHERE = ['software', 'versions', 'rule', 'level', 'selected_by']
 
 export const WHERE_FIELDS: Field[] = [
   { name: 'software', description: 'The quantification tool.' },
-  { name: 'versions', description: 'The rule\'s software_version_pattern.' },
+  { name: 'versions', description: 'The rule\'s software versions: apb-catalog\'s label where it is published beside this viewer, then its software_version_pattern.' },
   { name: 'rule', description: 'The rules.json.' },
   { name: 'level', description: 'The level, one feature type.' },
   { name: 'selected_by', description: 'Only for a level with several declarations: the search parameters that select this one.' }
@@ -52,13 +54,13 @@ function hasRole (row: Row, role: string): boolean {
 }
 
 // One row per declaration of each level, each with where it comes from.
-function eachDeclaration (rules: RuleDocument[], levels: RuleLevel[], rows: (declaration: Record<string, Value>) => Row[]): Row[] {
+function eachDeclaration (rules: RuleDocument[], levels: RuleLevel[], labels: VersionLabels, rows: (declaration: Record<string, Value>) => Row[]): Row[] {
   const documents = new Map(rules.map(rule => [rule.rule, rule]))
   return levels.flatMap(level => level.declarations.flatMap(item => {
     const document = documents.get(level.rule)
     const where: Row = {
       software: document?.software_name ?? '',
-      versions: document?.software_version_pattern ?? '',
+      versions: document === undefined ? '' : versionsText(document, labels),
       rule: level.rule,
       level: level.level,
       selected_by: level.declarations.length > 1 ? evidenceLabel(item.selected_by) : null
@@ -67,9 +69,10 @@ function eachDeclaration (rules: RuleDocument[], levels: RuleLevel[], rows: (dec
   }))
 }
 
-/** One row per rule level: its keys, primary layer, abundance layers and role columns. */
-export function levelRows (rules: RuleDocument[], levels: RuleLevel[]): Table {
-  const rows = eachDeclaration(rules, levels, declaration => {
+/** One row per declaration of each rule level, a level with several declarations giving one row
+ * each: its keys, primary layer, abundance layers and role columns. */
+export function levelRows (rules: RuleDocument[], levels: RuleLevel[], labels: VersionLabels = new Map()): Table {
+  const rows = eachDeclaration(rules, levels, labels, declaration => {
     const axis = record(declaration.axis)
     const measurements = record(declaration.measurements)
     const layers = layerRows(declaration)
@@ -92,13 +95,13 @@ export function levelRows (rules: RuleDocument[], levels: RuleLevel[]): Table {
 }
 
 /** Every quantity layer of every rule level. */
-export function allLayers (rules: RuleDocument[], levels: RuleLevel[]): Table {
-  return tableOf(eachDeclaration(rules, levels, layerRows), [...WHERE, ...LAYER_COLUMNS])
+export function allLayers (rules: RuleDocument[], levels: RuleLevel[], labels: VersionLabels = new Map()): Table {
+  return tableOf(eachDeclaration(rules, levels, labels, layerRows), [...WHERE, ...LAYER_COLUMNS])
 }
 
 /** Every feature-table and sample-table column of every rule level, `table` naming which. */
-export function allColumns (rules: RuleDocument[], levels: RuleLevel[]): Table {
-  const rows = eachDeclaration(rules, levels, declaration => [
+export function allColumns (rules: RuleDocument[], levels: RuleLevel[], labels: VersionLabels = new Map()): Table {
+  const rows = eachDeclaration(rules, levels, labels, declaration => [
     ...columnRows(declaration, 'var').map(column => ({ table: 'var', ...column })),
     ...columnRows(declaration, 'obs').map(column => ({ table: 'obs', ...column }))
   ])

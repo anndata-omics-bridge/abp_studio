@@ -13,14 +13,15 @@ export function isEmpty (value: Value | undefined): boolean {
   return false
 }
 
-/** One cell as text: lists joined by `; `, objects as `key=value` without the empty ones. */
+/** One cell as text: lists joined by `; `, objects as `key=value` without the empty ones, joined
+ * by ` · `, which no rule value holds, so `delimiter=; · site_base=1` reads one way only. */
 export function cellText (value: Value | undefined): string {
   if (value === null || value === undefined) return ''
   if (Array.isArray(value)) return value.map(cellText).join('; ')
   if (typeof value === 'object') {
     return Object.entries(value).filter(([, item]) => !isEmpty(item))
       .map(([key, item]) => `${key}=${typeof item === 'object' && item !== null && !Array.isArray(item) ? `{${cellText(item)}}` : cellText(item)}`)
-      .join('; ')
+      .join(' · ')
   }
   return String(value)
 }

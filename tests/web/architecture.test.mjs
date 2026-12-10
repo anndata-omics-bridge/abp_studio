@@ -73,16 +73,17 @@ test('viewer libraries are bundled locally with locked exact dependency versions
   }
 })
 
-test('packaged viewers reference existing content-hashed local scripts and styles', () => {
+test('packaged viewers reference existing content-hashed local scripts, styles and icon', () => {
   for (const viewer of ['catalog', 'corpus', 'fixture', 'rules']) {
     const root = resolve(PROJECT, `src/apb_studio/${viewer}_viewer/web`)
     const index = readFileSync(resolve(root, 'index.html'), 'utf8')
     const assets = [...index.matchAll(/(?:href|src)=['"](\.\/assets\/[^'"]+)['"]/g)].map(match => match[1])
     assert.ok(assets.some(asset => asset.endsWith('.js')))
     assert.ok(assets.some(asset => asset.endsWith('.css')))
+    assert.ok(assets.some(asset => /proteobridge-icon-[\w-]+\.svg$/.test(asset)), `${viewer} has no ProteoBridge favicon`)
     assert.doesNotMatch(index, /https?:\/\//)
     for (const asset of assets) {
-      assert.match(asset, /-[\w-]+\.(js|css)$/)
+      assert.match(asset, /-[\w-]+\.(js|css|svg)$/)
       assert.ok(existsSync(resolve(root, asset)), `${viewer} is missing ${asset}`)
     }
   }

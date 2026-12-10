@@ -1,5 +1,7 @@
 import type { DatasetRow } from '../types.js'
 import type { FlowArtifact, FlowStep } from '../workflow-flow.js'
+import type { PathRoots } from '../paths.js'
+import { displayPath } from '../paths.js'
 import { workflowFlow } from '../workflow-flow.js'
 import { formatBytes } from '../model.js'
 import { artifactStorePath } from '../representation.js'
@@ -27,7 +29,7 @@ function sourcePath (row: DatasetRow, item: FlowArtifact): string {
     (item.artifact.path === path || item.artifact.path.endsWith(`/${path}`))) ?? ''
 }
 
-function renderFile (row: DatasetRow, run: string, steps: FlowStep[], item: FlowArtifact, direction: 'input' | 'output'): HTMLElement {
+function renderFile (row: DatasetRow, run: string, roots: PathRoots, steps: FlowStep[], item: FlowArtifact, direction: 'input' | 'output'): HTMLElement {
   const { artifact, size } = item
   const source = direction === 'input' && item.producer == null ? sourcePath(row, item) : ''
   const observedSize = size ?? (source === row.input_file && formatBytes(row.input_file_size_bytes) ? Number(row.input_file_size_bytes) : null)
@@ -38,7 +40,8 @@ function renderFile (row: DatasetRow, run: string, steps: FlowStep[], item: Flow
   const basename = artifact.path.split('/').at(-1) || artifact.path
   const entry = node('li', '', 'workflow-file')
   const name = node('strong', '', 'workflow-file-name')
-  name.title = artifact.path
+  const shownPath = displayPath(artifact.path, roots)
+  name.title = shownPath
   const directory = artifact.format === 'parquet' || (source !== '' && source === row.input_file && row.input_file_kind === 'folder')
   name.append(href ? fileLink(href, basename, { directory }) : node('span', basename))
   const sizeLabel = direction === 'output' && observedSize == null ? 'Not observed' : formatBytes(observedSize) || 'Size unavailable'
@@ -50,25 +53,25 @@ function renderFile (row: DatasetRow, run: string, steps: FlowStep[], item: Flow
     entry.append(node('span', `Used by ${item.consumers.map(index => `step ${index + 1} · ${steps[index].report.name}`).join(', ')}`, 'workflow-handoff'))
   }
   const details = node('details', '', 'workflow-file-details')
-  details.append(node('summary', 'Full path'), node('code', artifact.path))
+  details.append(node('summary', 'Path'), node('code', shownPath))
   if (observedSize != null) details.append(node('small', `${observedSize.toLocaleString()} bytes`))
   entry.append(details)
   return entry
 }
 
-function renderFiles (row: DatasetRow, run: string, steps: FlowStep[], files: FlowArtifact[], direction: 'input' | 'output'): HTMLElement {
+function renderFiles (row: DatasetRow, run: string, roots: PathRoots, steps: FlowStep[], files: FlowArtifact[], direction: 'input' | 'output'): HTMLElement {
   const list = node('ul', '', 'workflow-file-list')
-  for (const file of files) list.append(renderFile(row, run, steps, file, direction))
+  for (const file of files) list.append(renderFile(row, run, roots, steps, file, direction))
   return list
 }
 
-/** Render ordered step cards while keeping file handoffs explicit and paths folded. */
-export function renderWorkflowFiles (host: HTMLElement, row: DatasetRow, run: string) {
+/** Render ordered step cards while keeping file handoffs explicit and paths, relative to the run or the fixture store, folded. */
+export function renderWorkflowFiles (host: HTMLElement, row: DatasetRow, run: string, roots: PathRoots = { run, dataRoot: '' }) {
   host.replaceChildren()
   const steps = workflowFlow(row.record?.steps ?? [])
   host.hidden = steps.length === 0
   if (!steps.length) return
-  host.append(node('p', 'Follow the file handoffs between steps. Expand Full path to see a file’s location and exact size.', 'workflow-flow-description'))
+  host.append(node('p', 'Follow the file handoffs between steps. Expand Path to see where a file is, relative to the run folder or the fixture store, and its exact size.', 'workflow-flow-description'))
   const flow = node('ol', '', 'workflow-flow')
   steps.forEach((step, index) => {
     const item = node('li', '', 'workflow-step')
@@ -86,11 +89,11 @@ export function renderWorkflowFiles (host: HTMLElement, row: DatasetRow, run: st
       const files = direction === 'input' ? step.inputs : step.outputs
       const primary = files.filter(file => !SUPPORTING_ROLES.has(file.artifact.role) || file.consumers.length || (direction === 'input' && file.producer != null))
       const supporting = files.filter(file => !primary.includes(file))
-      if (primary.length) section.append(renderFiles(row, run, steps, primary, direction))
+      if (primary.length) section.append(renderFiles(row, run, roots, steps, primary, direction))
       else if (!files.length) section.append(node('p', `No ${direction}s recorded`, 'empty-note'))
       if (supporting.length) {
         const details = node('details', '', 'workflow-supporting')
-        details.append(node('summary', `Supporting files (${supporting.length})`), renderFiles(row, run, steps, supporting, direction))
+        details.append(node('summary', `Supporting files (${supporting.length})`), renderFiles(row, run, roots, steps, supporting, direction))
         section.append(details)
       }
       body.append(section)

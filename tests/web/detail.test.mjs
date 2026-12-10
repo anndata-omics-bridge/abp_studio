@@ -7,6 +7,7 @@ import * as representation from '../../viewer/src/corpus/representation.ts'
 import * as oddities from '../../viewer/src/corpus/oddities.ts'
 import * as searchSettings from '../../viewer/src/corpus/search-settings.ts'
 import { workflowFlow } from '../../viewer/src/corpus/workflow-flow.ts'
+import { displayPath, displayPaths } from '../../viewer/src/corpus/paths.ts'
 
 class Element extends EventTarget {
   constructor (tag) {
@@ -81,7 +82,7 @@ class Element extends EventTarget {
 
 function controller (read = async () => scientific()) {
   const hosts = Object.fromEntries([
-    'show-more', 'file-list', 'detail-title', 'detail-tabs', 'detail-io',
+    'show-more', 'file-list', 'detail-title', 'detail-note', 'detail-tabs', 'detail-io',
     'detail-files', 'detail-notices', 'detail-diagnostics', 'detail'
   ].map(id => [id, new Element('div')]))
   hosts['show-more'].append(hosts['detail-title'], hosts['detail-tabs'], hosts['detail-io'], hosts.detail)
@@ -96,7 +97,7 @@ function controller (read = async () => scientific()) {
     return element
   }
   const context = {
-    document, ...model, ...representation, ...oddities, ...searchSettings, workflowFlow, node,
+    document, ...model, ...representation, ...oddities, ...searchSettings, workflowFlow, node, displayPath, displayPaths,
     columnTitle: field => field,
     fileUrl: path => path,
     sourceUrl: (run, path) => `${run}/${path}`,
@@ -127,8 +128,10 @@ function controller (read = async () => scientific()) {
   const tabs = isolatedSource('viewer/src/corpus/render/tabs.ts')
   const files = isolatedSource('viewer/src/corpus/render/workflow-files.ts')
   const detail = isolatedSource('viewer/src/corpus/panels/detail.ts')
-  const panel = runInNewContext(`${tabs}\n${files}\n${detail}\ncreateDetailPanel(app, read, () => run)`, context)
-  return { panel, hosts, calls, context }
+  const views = []
+  context.views = views
+  const panel = runInNewContext(`${tabs}\n${files}\n${detail}\ncreateDetailPanel(app, read, () => run, () => '/fixtures', () => views.push(true))`, context)
+  return { panel, hosts, calls, context, views }
 }
 
 function scientific (levels = ['peptidoform_ion', 'protein']) {
@@ -142,7 +145,8 @@ function scientific (levels = ['peptidoform_ion', 'protein']) {
 function row (name, status = 'succeeded', hasRepresentation = true) {
   return {
     input_file: `inputs/${name}.tsv`, input_file_name: `${name}.tsv`,
-    module: 'dda', software_name: name, status, output_dir: `artifacts/${name}`,
+    module: 'dda', software_name: name, label: `${name} · dda`, note: '', status, output_dir: `artifacts/${name}`,
+    path: `reports/${name}.json`, progress: `reports/${name}.progress.json`,
     record: { status, steps: [{ name: 'convert', inputs: [], outputs: hasRepresentation
       ? [{ path: `/store/artifacts/${name}/attempt/converted.h5mu.apb.json`, role: 'representation' }]
       : [] }] }
@@ -259,32 +263,53 @@ test('chooser shows software, actual file or folder type and size without repeat
   }
   await panel.refresh([file, folder])
   const [fileButton, folderButton] = hosts['file-list'].children
-  assert.equal(fileButton.textContent, '📄DIA-NNFile · 1.0 KiB')
-  assert.equal(folderButton.textContent, '📁MaxQuantFolder · 1.0 MiB')
-  assert.doesNotMatch(fileButton.textContent, /input_file|hash|pending|dda/)
+  assert.equal(fileButton.textContent, '📄DIA-NN · ddaFile · 1.0 KiB')
+  assert.equal(folderButton.textContent, '📁MaxQuant · ddaFolder · 1.0 MiB')
+  assert.doesNotMatch(fileButton.textContent, /input_file|hash|pending/)
   assert.match(fileButton.title, /submissions\/hash\/input_file.parquet/)
-  assert.match(fileButton.getAttribute('aria-label'), /DIA-NN, file, 1.0 KiB, pending/)
+  assert.match(fileButton.getAttribute('aria-label'), /DIA-NN · dda, file, 1.0 KiB, pending/)
   assert.equal(fileButton.children.length, 2)
 
   await panel.refresh([{ ...file, input_file_size_bytes: 2048 }, folder])
   assert.match(hosts['file-list'].children[0].textContent, /2.0 KiB/)
 })
 
-test('repeated software shows modules based on the whole run and keeps them when filtering to one entry', async () => {
+test('the chooser and title name a file by its run label; the corpus note shows beside the title', async () => {
   const { panel, hosts } = controller()
-  const astral = { ...row('DIA-NN'), input_file: 'inputs/astral.tsv', module: 'dia_astral' }
-  const dda = { ...row('DIA-NN'), input_file: 'inputs/dda.tsv', module: 'dda_astral' }
-  const sage = { ...row('Sage'), module: 'dda_qexactive' }
-  await panel.refresh([astral, dda, sage])
-  assert.match(hosts['file-list'].children[0].textContent, /DIA-NN· dia_astral/)
-  assert.match(hosts['file-list'].children[1].textContent, /DIA-NN· dda_astral/)
-  assert.match(hosts['file-list'].children[0].getAttribute('aria-label'), /DIA-NN, dia_astral,/)
-  assert.doesNotMatch(hosts['file-list'].children[2].textContent, /dda_qexactive/)
+  const astral = { ...row('DIA-NN'), input_file: 'inputs/astral.tsv', label: 'DIA-NN 1.9.2 · dia_astral · 4cc229a7', note: 'target identity with a missing value' }
+  const sage = { ...row('Sage'), label: 'Sage 0.15.0 · dda_qexactive' }
+  await panel.refresh([astral, sage])
+  assert.match(hosts['file-list'].children[0].textContent, /DIA-NN 1.9.2 · dia_astral · 4cc229a7/)
+  assert.match(hosts['file-list'].children[0].title, /target identity with a missing value/)
+  assert.equal(hosts['detail-title'].textContent, 'DIA-NN 1.9.2 · dia_astral · 4cc229a7')
+  assert.equal(hosts['detail-note'].textContent, 'Corpus note: target identity with a missing value')
+  assert.equal(hosts['detail-note'].hidden, false)
 
-  await panel.refresh([astral, dda, sage], [astral])
-  assert.match(hosts['file-list'].children[0].textContent, /DIA-NN· dia_astral/)
-  await panel.refresh([astral, sage], [astral])
-  assert.doesNotMatch(hosts['file-list'].children[0].textContent, /dia_astral/, 'a changed run must refresh labels even if its visible rows stay the same')
+  await panel.refresh([{ ...astral, label: 'DIA-NN 2.0 · dia_astral' }, sage], [{ ...astral, label: 'DIA-NN 2.0 · dia_astral' }])
+  assert.match(hosts['file-list'].children[0].textContent, /DIA-NN 2.0/, 'a changed label refreshes the chooser')
+  hosts['file-list'].children[0].click()
+  await settle()
+  await panel.show(sage)
+  assert.equal(hosts['detail-note'].hidden, true)
+})
+
+test('a shared link opens its level; changing dataset, tab or level reports a view change', async () => {
+  const { panel, hosts, views } = controller()
+  const maxquant = row('MaxQuant')
+  await panel.refresh([maxquant, row('Sage')])
+  await settle()
+  const before = views.length
+  assert.ok(before > 0)
+  await panel.open(maxquant.input_file, 'anndata', 'level-1')
+  await settle()
+  assert.equal(hosts.detail.querySelector('.representation-tabs').children[1].getAttribute('aria-selected'), 'true')
+  assert.deepEqual({ ...panel.opened() }, { dataset: maxquant.input_file, tab: 'anndata', level: 'level-1' })
+  assert.ok(views.length > before)
+
+  await panel.open(row('Sage').input_file, 'anndata', 'level-1')
+  await settle()
+  assert.equal(hosts.detail.querySelector('.representation-tabs').children[1].getAttribute('aria-selected'), 'true',
+    'a link to a file not yet shown selects its level when Levels first draws')
 })
 
 test('inputs and outputs render step handoffs, folded supporting files and unavailable outputs without phantom links', async () => {
@@ -317,7 +342,9 @@ test('inputs and outputs render step handoffs, folded supporting files and unava
   assert.equal(links.filter(link => link.textContent === 'MaxQuant.tsv').length, 1, 'a companion path must not link to the primary input')
   assert.equal(links.filter(link => link.textContent === 'converted.h5mu').length, 2, 'generated input and output share a download')
   assert.ok(!links.some(link => link.textContent === 'aggregated.h5mu'), 'missing output remains inspectable without a download')
-  assert.ok(flow.querySelectorAll('.workflow-file-details').some(details => details.textContent.includes(result)))
+  assert.ok(flow.querySelectorAll('.workflow-file-details').some(details => details.textContent.includes('aggregated.h5mu')))
+  assert.ok(flow.querySelectorAll('.workflow-file-details').some(details => details.textContent.includes('inputs/MaxQuant.tsv') &&
+    !details.textContent.includes('/fixtures/')), 'a fixture-store path shows relative to the store')
 })
 
 test('polling retains file, detail tab and object selection; sidebar uses the newest report', async () => {

@@ -30,6 +30,7 @@ const comparison = {
 }
 
 const row = (path, status = 'succeeded') => ({
+  label: 'FragPipe 23.0 · dda_qexactive',
   software_name: 'FragPipe',
   module: 'dda_qexactive',
   input_file_parent: '95eea5d8',
@@ -48,11 +49,11 @@ test('only the comparison step\'s own format is accepted', () => {
   assert.equal(validatedIntermediateComparison(null), null)
 })
 
-test('a dataset line shows the counts and its most differing column', () => {
+test('a dataset line names the dataset by its label and shows the counts and its most differing column', () => {
   const files = new Map([['/a/intermediate_comparison.json', comparison]])
 
   assert.deepEqual(comparisonRows([row('/a/intermediate_comparison.json')], files), [[
-    'FragPipe', 'dda_qexactive', '95eea5d8', 3, 4, 2, 1, 1, 1,
+    'FragPipe 23.0 · dda_qexactive', 3, 4, 2, 1, 1, 1,
     'log2_A_vs_B (1 of 2, max |Δ| 0.500)', 'log2_empirical_median (max |Δ| 0.00200)',
     'C[Carbamidomethyl]'
   ]])
@@ -62,8 +63,8 @@ test('species-level columns list APB beside ProteoBench per species', () => {
   const files = new Map([['/a/intermediate_comparison.json', comparison]])
 
   assert.deepEqual(speciesRows([row('/a/intermediate_comparison.json')], files), [
-    ['FragPipe', '95eea5d8', 'log2_empirical_median', 'HUMAN', 1, 0.1, 0.1, 0],
-    ['FragPipe', '95eea5d8', 'log2_empirical_median', 'YEAST', 1, 1.002, 1, 0.002]
+    ['FragPipe 23.0 · dda_qexactive', 'log2_empirical_median', 'HUMAN', 1, 0.1, 0.1, 0],
+    ['FragPipe 23.0 · dda_qexactive', 'log2_empirical_median', 'YEAST', 1, 1.002, 1, 0.002]
   ])
 })
 

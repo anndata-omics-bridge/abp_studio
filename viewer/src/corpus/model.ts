@@ -1,4 +1,4 @@
-import type { Artifact, ChartPoint, ChartView, CsvRow, CsvRows, DatasetReport, DatasetRow, DirectedArtifact, Operation, RunManifest, RunChoice, CatalogRun, StepReport, TimingPoint, TimingView, ToolTimings } from './types.js'
+import type { Artifact, ChartPoint, ChartView, CsvRow, CsvRows, DatasetName, DatasetReport, DatasetRow, DirectedArtifact, Operation, RunManifest, RunChoice, CatalogRun, StepReport, TimingPoint, TimingView, ToolTimings } from './types.js'
 
 // Pure projections of persisted documents. No filesystem or proteomics inference.
 const CORPUS_FIELDS = ['input_file', 'vendor_parameter_files', 'module', 'software_name']
@@ -24,6 +24,38 @@ function matchingWorkflow (input: CsvRow, workflowRows: CsvRows): CsvRow {
   const matches = workflowRows.filter(row =>
     joinFields.every(field => row[field] === input[field]))
   return matches.length === 1 ? matches[0] : {}
+}
+
+const ZENODO_DATASET = /^zenodo\/([^/]+)\/([^/]+)/
+
+/**
+ * Each input's reader-facing module, label and corpus note, from the run's own files: the
+ * selected corpus, its inventory and the software versions recorded beside them. A Zenodo
+ * dataset's module is a ProteoBench module only when a submission in the run has it, as in
+ * the fixture viewer; otherwise it is "Zenodo · <record>". Labels are unique within the run.
+ */
+export function datasetNames (corpus: CsvRows, inventory: CsvRows = [], versions: Map<string, string> = new Map()): Map<string, DatasetName> {
+  const notes = new Map(inventory.map(row => [row.dataset, row.note ?? '']))
+  const key = (row: CsvRow) => row.dataset || row.input_file
+  const proteobench = new Set(corpus.filter(row => !ZENODO_DATASET.test(key(row))).map(row => row.module))
+  const named = corpus.map(row => {
+    const zenodo = ZENODO_DATASET.exec(key(row))
+    const module = zenodo && !proteobench.has(row.module) ? `Zenodo · ${zenodo[1]}` : row.module ?? ''
+    const software = [row.software_name, versions.get(row.input_file)?.trim()].filter(Boolean).join(' ')
+    return { row, module, base: [software, module, zenodo?.[2]].filter(Boolean).join(' · ') }
+  })
+  const repeated = new Map<string, number>()
+  for (const { base } of named) repeated.set(base, (repeated.get(base) ?? 0) + 1)
+  const used = new Set<string>()
+  const names = new Map<string, DatasetName>()
+  for (const { row, module, base } of named) {
+    // Repeated names take the dataset folder's first characters, as a short commit hash does.
+    let label = (repeated.get(base) ?? 0) > 1 ? `${base} · ${key(row).split('/').at(-1)?.slice(0, 8)}` : base
+    for (let copy = 2; used.has(label); copy += 1) label = `${base} (${copy})`
+    used.add(label)
+    names.set(row.input_file, { module, label, note: notes.get(row.dataset) ?? '' })
+  }
+  return names
 }
 
 export function workflowFields (workflowRows: CsvRows): string[] {
@@ -67,7 +99,7 @@ function finalIonVariables (record: DatasetReport | null | undefined, representa
   return null
 }
 
-export function datasetRows (manifest: RunManifest, corpus: CsvRows, inputMetadata: CsvRows, reports: Map<string, DatasetReport>, progress: Map<string, DatasetReport | null>, operation: Operation | null, workflowRows: CsvRows = [], representationFiles: Map<string, number | null> = new Map()): DatasetRow[] {
+export function datasetRows (manifest: RunManifest, corpus: CsvRows, inputMetadata: CsvRows, reports: Map<string, DatasetReport>, progress: Map<string, DatasetReport | null>, operation: Operation | null, workflowRows: CsvRows = [], representationFiles: Map<string, number | null> = new Map(), names: Map<string, DatasetName> = datasetNames(corpus)): DatasetRow[] {
   const inputs = new Map(corpus.map(row => [row.input_file, row]))
   const metadata = new Map(inputMetadata.map(row => [row.input_file, row]))
   return manifest.reports.map(link => {
@@ -81,10 +113,13 @@ export function datasetRows (manifest: RunManifest, corpus: CsvRows, inputMetada
     let status = record?.status ?? 'pending'
     if (!final && ['running', 'pending'].includes(status) &&
         ['failed', 'interrupted'].includes(operation?.status ?? '')) status = 'interrupted'
+    const name = names.get(link.input_file)
     return {
       ...input, ...matchingWorkflow(input, workflowRows), ...metadata.get(link.input_file), ...link,
-      module: input.module ?? '',
+      module: name?.module ?? input.module ?? '',
       software_name: input.software_name ?? '',
+      label: name?.label ?? link.input_file,
+      note: name?.note ?? '',
       input_file_name: link.input_file.split('/').at(-1) ?? '',
       input_file_parent: link.input_file.split('/').at(-2) ?? '',
       input_file_kind: null,
@@ -144,6 +179,7 @@ function toolName (step: StepReport): string {
 function datasetPoint (row: DatasetRow) {
   return {
     input_file: row.input_file,
+    label: row.label ?? row.input_file,
     module: row.module,
     software_name: row.software_name,
     input_size_mib: finiteNumber(row.input_file_size_bytes) == null

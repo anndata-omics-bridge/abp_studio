@@ -139,36 +139,46 @@ export function variantRows (declarations: Declaration[]): { columns: string[]; 
 }
 
 /** What the Rule tab shows for one level, one tab each: settings, the differences between its
- * declarations, layers, columns, modification map, and each declaration as stored. */
+ * declarations, layers, columns, modification map, and each declaration as stored. A level with
+ * several declarations shows each declaration's table in every tab, named by the search parameters
+ * that select it. */
 export function levelPage (level: RuleLevel): Section[] {
-  const [first] = level.declarations
+  const { declarations } = level
+  const [first] = declarations
   if (!first) return []
-  const declaration = first.declaration
-  const several = level.declarations.length > 1
+  const several = declarations.length > 1
   const key = `${level.rule}:${level.level}`
   const sections: Section[] = []
-  const add = (id: string, view: TableView): void => { sections.push({ id, label: view.title, tables: [view], json: [] }) }
-  const settings = summaryRows(declaration)
-  settings.splice(0, 0, { setting: 'selected by', value: several ? level.declarations.map(item => evidenceLabel(item.selected_by)).join(' / ') : evidenceLabel(first.selected_by) })
-  add('settings', tableView(`${key}:settings`, 'Settings', several ? `This level has ${level.declarations.length} declarations; the settings are those of the first, ${evidenceLabel(first.selected_by)}, and Variants lists where the others differ.` : 'Axis keys, primary layer, duplicate policy, sequence syntax and search-parameter conditions, as conversion stores them.', tableOf(settings, ['setting', 'value']), SUMMARY_FIELDS))
-  if (several) {
-    add('variants', tableView(`${key}:variants`, 'Variants', 'Where the declarations differ, one column per declaration, named by the search parameters that select it.', variantRows(level.declarations)))
+  // One table per declaration; the description and column legend once, above the first.
+  const each = (id: string, title: string, description: string, rows: (declaration: Record<string, Value>, selectedBy: Evidence[]) => Row[], columns: string[], fields: Field[] = []): TableView[] =>
+    declarations.map((item, index) => {
+      const view = tableView(`${key}:${id}:${index}`, several ? `${title}, selected by ${evidenceLabel(item.selected_by)}` : title, index === 0 ? description : '', tableOf(rows(item.declaration, item.selected_by), columns), fields)
+      return index === 0 ? view : { ...view, legend: [] }
+    })
+  const add = (id: string, label: string, tables: TableView[]): void => {
+    if (tables.some(table => table.rows.length > 0)) sections.push({ id, label, tables, json: [] })
   }
-  add('layers', tableView(`${key}:layers`, 'Quantity layers', 'One matrix of samples by features each, in the order the rule declares them.', tableOf(layerRows(declaration), LAYER_COLUMNS), LAYER_FIELDS))
+  add('settings', 'Settings', each('settings', 'Settings', several
+    ? `This level has ${declarations.length} declarations, one table each, named by the search parameters that select it; Variants lists only where they differ.`
+    : 'Axis keys, primary layer, duplicate policy, sequence syntax and search-parameter conditions, as conversion stores them.',
+  (declaration, selectedBy) => [{ setting: 'selected by', value: evidenceLabel(selectedBy) }, ...summaryRows(declaration)],
+  ['setting', 'value'], SUMMARY_FIELDS))
+  if (several) {
+    add('variants', 'Variants', [tableView(`${key}:variants`, 'Variants', 'Where the declarations differ, one column per declaration, named by the search parameters that select it.', variantRows(declarations))])
+  }
+  add('layers', 'Quantity layers', each('layers', 'Quantity layers', 'One matrix of samples by features each, in the order the rule declares them.', layerRows, LAYER_COLUMNS, LAYER_FIELDS))
   // A wide table names its samples in the layer patterns, so its sample table may declare no column.
   const groups = [
     ['var', 'Feature table (var)', 'One value per feature: identifiers, experiment-wide values and computed columns such as the ProForma identifiers.'],
     ['obs', 'Sample table (obs)', 'One value per sample.']
   ] as const
   for (const [group, title, description] of groups) {
-    const rows = columnRows(declaration, group)
-    if (rows.length > 0) add(group, tableView(`${key}:${group}`, title, description, tableOf(rows, COLUMN_COLUMNS), COLUMN_FIELDS))
+    add(group, title, each(group, title, description, declaration => columnRows(declaration, group), COLUMN_COLUMNS, COLUMN_FIELDS))
   }
-  const modifications = modificationRows(declaration)
-  if (modifications.length > 0) add('modifications', tableView(`${key}:modifications`, 'Modification map', 'Each modification token the tool writes and the Unimod accession it maps to.', tableOf(modifications, ['token', 'accession'])))
-  const json = level.declarations.map((item, index): JsonView => ({
+  add('modifications', 'Modification map', each('modifications', 'Modification map', 'Each modification token the tool writes and the Unimod accession it maps to.', modificationRows, ['token', 'accession']))
+  const json = declarations.map((item, index): JsonView => ({
     key: `${key}:json:${index}`,
-    title: several ? `Declaration ${index + 1} as stored: ${evidenceLabel(item.selected_by)}` : 'Declaration as stored',
+    title: several ? `Declaration ${index + 1} as stored, selected by ${evidenceLabel(item.selected_by)}` : 'Declaration as stored',
     description: 'The exact rule_json conversion stores for this level, every default filled in.',
     data: item.declaration
   }))

@@ -1,5 +1,37 @@
 # Changes
 
+- 2026-12-10: The ProteoBridge apps review (TODO `apb_studio/TODO_proteobridge_apps_review.md`) for the corpus, catalog and rules viewers:
+  - **Every viewer:**
+    - The ProteoBridge favicon, the tab title "<landing card name> · ProteoBridge" and that name as heading
+    - An intro sentence, and the links of an optional `site.json` (`viewer/src/shared/site.ts`)
+  - **Corpus viewer, loading and charts:**
+    - Polls only while the open run is running, revalidating instead of `no-store`
+    - Intermediate comparison tables scroll in bounded boxes
+    - One colour per software in every chart, with an HTML legend
+    - Charts drawn on reveal
+    - Sub-tabs wrap
+  - **Corpus viewer, names and addresses:**
+    - Paths relative to the run or store
+    - Datasets named "Software version · module"
+    - Corpus notes shown
+    - Zenodo modules shown as their record
+    - Oddities counted per metric
+    - The address follows the view, level included
+    - Labelled charts and filters
+  - **Catalog viewer:**
+    - Opens on Meanings
+    - The legend lists only what a key's rows share
+    - Software counts distinct fields
+    - Long cells capped with hover text; URLs as links; codes explained; data no longer upper-cased; keyboard tabs and rows
+    - `catalog publish` writes the console's example results from the test bundle (`--test-bundle`)
+  - **Rules viewer:**
+    - Every declaration of a level shown, e.g. DIA-NN 2.x ion's DDA and DIA layers
+    - Counts of levels and declarations agree
+    - Readable version labels
+    - Links to each raw rules.json, the apb2 docs and the commit
+    - Detection and preparation in words
+    - Settings joined with " · "
+
 - 2026-12-10: Fixture viewer, for its public readers:
   - Counts draws its legend as HTML above the plot, because Plotly's legend kept a stale position after a resize and covered the top bar
   - Each status not downloaded gets its own pattern and hover name: hatched for not selected, crossed for a failure

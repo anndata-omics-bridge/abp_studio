@@ -1,5 +1,6 @@
 import { LitElement, html } from '../../shared/lit.js'
 import type { TemplateResult } from '../../shared/lit.js'
+import type { SiteLink } from '../../shared/site.js'
 import type { DatasetRow, RunChoice } from '../types.js'
 import {
   emptyRunFilters, emptyDatasetFilters, filterRuns, filterDatasets, runFacets, datasetFacets
@@ -70,7 +71,9 @@ export class CorpusApp extends LitElement {
     runDisabled: { type: Boolean },
     hasProteobench: { type: Boolean },
     shareLink: { type: String },
-    shareNote: { type: String }
+    shareNote: { type: String },
+    links: { type: Array },
+    linksError: { type: String }
   }
 
   tab: MainTab = 'runs'
@@ -94,6 +97,9 @@ export class CorpusApp extends LitElement {
   hasProteobench = false
   shareLink = ''
   shareNote = ''
+  /** The links a published site puts beside the viewer; none locally. */
+  links: SiteLink[] = []
+  linksError = ''
   private headerObserver: ResizeObserver | null = null
 
   /** Use light DOM so the shared table styles apply to each panel. */
@@ -381,7 +387,7 @@ export class CorpusApp extends LitElement {
     const runs = this.sortedRunChoices
     return html`
       <header class="bar">
-        <h1 class="brand">APB Studio</h1>
+        <h1 class="brand">apb-studio</h1>
         ${this.tab === 'runs' ? html`<strong class="catalog-title">Saved runs</strong>` : html`
           ${this.renderRunBanner()}
           ${this.renderRunSelector()}
@@ -391,6 +397,11 @@ export class CorpusApp extends LitElement {
           <span class="status ${this.error ? 'error' : ''}" role="status">${this.error || this.status}</span>
         ` : ''}
       </header>
+      <p class="lead">
+        Saved corpus runs: which datasets each workflow converted or exported, with their reports, timings and output files.
+        ${this.links.length ? html`<span class="links">${this.links.map(link => html`<a href=${link.href}>${link.label}</a>`)}</span>` : ''}
+        ${this.linksError ? html`<span class="error">${this.linksError}</span>` : ''}
+      </p>
       <nav class="tabs main-tabs" role="tablist" aria-label="Workspace views">
         ${MAIN_TABS.map(([id, label]) => html`
           <button type="button" role="tab" id=${`tab-${id}`} data-main-tab=${id}
@@ -418,7 +429,7 @@ export class CorpusApp extends LitElement {
           </div>
         </aside>
         <section class="workspace-content run-index" aria-label="Run index">
-          <p class="view-description">Saved corpus runs. Narrow the list, then open a combination to explore its datasets and files.</p>
+          <p class="view-description">Narrow the list, then open a run to explore its datasets and files.</p>
           <h2>${runs.length} of ${this.runs.length} runs</h2>
         ${runs.length ? html`
           <div class="run-catalog-wrap">
@@ -491,17 +502,20 @@ export class CorpusApp extends LitElement {
       <section id="oddities" class="view insight-panel" role="tabpanel" aria-labelledby="insight-tab-oddities" ?hidden=${this.insightTab !== 'oddities'}></section>
       <section id="search-settings" class="view insight-panel" role="tabpanel" aria-labelledby="insight-tab-search-settings" ?hidden=${this.insightTab !== 'search-settings'}></section>
       <section id="settings" class="view insight-panel" role="tabpanel" aria-labelledby="insight-tab-settings" ?hidden=${this.insightTab !== 'settings'}>
-        <nav class="tabs subtabs" aria-label="Settings and input views">
+        <nav class="tabs subtabs" role="tablist" aria-label="Settings and input views">
           ${SETTINGS_TABS.map(([id, label]) => html`
-            <button role="tab" data-settings-tab=${id} aria-selected=${String(this.settingsTab === id)} @click=${() => this.selectSettings(id)}>${label}</button>
+            <button type="button" role="tab" id=${`settings-tab-${id}`} data-settings-tab=${id}
+              aria-controls=${id} aria-selected=${String(this.settingsTab === id)} tabindex=${this.settingsTab === id ? 0 : -1}
+              @keydown=${(event: KeyboardEvent) => this.tabKeydown(event, SETTINGS_TABS, this.settingsTab, tab => this.selectSettings(tab))}
+              @click=${() => this.selectSettings(id)}>${label}</button>
           `)}
         </nav>
-        <section id="execution-settings" class="settings-panel" ?hidden=${this.settingsTab !== 'execution-settings'}><h2>Execution settings</h2><div id="execution-settings-links" class="settings-links"></div><div id="manifest"></div></section>
-        <section id="saved-run" class="settings-panel" ?hidden=${this.settingsTab !== 'saved-run'}><h2>Run manifest</h2><div id="saved-run-links" class="settings-links"></div><div id="run-manifest"></div></section>
-        <section id="corpus-input" class="settings-panel" ?hidden=${this.settingsTab !== 'corpus-input'}><h2 id="corpus-title">Corpus inventory</h2><div id="corpus-input-links" class="settings-links"></div><p id="corpus-description"></p><div id="corpus"></div></section>
-        <section id="input-metadata" class="settings-panel" ?hidden=${this.settingsTab !== 'input-metadata'}><h2 id="input-metadata-title">Input-size metadata</h2><div id="input-metadata-links" class="settings-links"></div><div id="input-metadata-table"></div></section>
-        <section id="workflow-input" class="settings-panel" ?hidden=${this.settingsTab !== 'workflow-input'}><h2 id="workflow-table-title">Workflow table</h2><div id="workflow-input-links" class="settings-links"></div><div id="workflow-table"></div></section>
-        <section id="workflow-source" class="settings-panel" ?hidden=${this.settingsTab !== 'workflow-source'}><h2>Workflow script</h2><div id="workflow-source-links" class="settings-links"></div><pre id="source"></pre></section>
+        <section id="execution-settings" class="settings-panel" role="tabpanel" aria-labelledby="settings-tab-execution-settings" ?hidden=${this.settingsTab !== 'execution-settings'}><h2>Execution settings</h2><div id="execution-settings-links" class="settings-links"></div><p class="view-description">Paths are shown relative to the run folder or the fixture store, other files by name; the linked file holds the recorded paths.</p><div id="manifest"></div></section>
+        <section id="saved-run" class="settings-panel" role="tabpanel" aria-labelledby="settings-tab-saved-run" ?hidden=${this.settingsTab !== 'saved-run'}><h2>Run manifest</h2><div id="saved-run-links" class="settings-links"></div><p class="view-description">Paths are shown relative to the run folder, tools by name; the linked run.json holds the recorded paths.</p><div id="run-manifest"></div></section>
+        <section id="corpus-input" class="settings-panel" role="tabpanel" aria-labelledby="settings-tab-corpus-input" ?hidden=${this.settingsTab !== 'corpus-input'}><h2 id="corpus-title">Corpus inventory</h2><div id="corpus-input-links" class="settings-links"></div><p id="corpus-description"></p><div id="corpus"></div></section>
+        <section id="input-metadata" class="settings-panel" role="tabpanel" aria-labelledby="settings-tab-input-metadata" ?hidden=${this.settingsTab !== 'input-metadata'}><h2 id="input-metadata-title">Input-size metadata</h2><div id="input-metadata-links" class="settings-links"></div><div id="input-metadata-table"></div></section>
+        <section id="workflow-input" class="settings-panel" role="tabpanel" aria-labelledby="settings-tab-workflow-input" ?hidden=${this.settingsTab !== 'workflow-input'}><h2 id="workflow-table-title">Workflow table</h2><div id="workflow-input-links" class="settings-links"></div><div id="workflow-table"></div></section>
+        <section id="workflow-source" class="settings-panel" role="tabpanel" aria-labelledby="settings-tab-workflow-source" ?hidden=${this.settingsTab !== 'workflow-source'}><h2>Workflow script</h2><div id="workflow-source-links" class="settings-links"></div><pre id="source"></pre></section>
       </section>
       <section id="log" class="view insight-panel" role="tabpanel" aria-labelledby="insight-tab-log" ?hidden=${this.insightTab !== 'log'}><h2>Snakemake</h2><pre id="scheduler-log"></pre></section>
         </section>
@@ -514,6 +528,7 @@ export class CorpusApp extends LitElement {
         </aside>
         <section id="show-more" class="workspace-content file-content">
         <h2 id="detail-title">Choose a file from the sidebar</h2>
+        <p id="detail-note" class="view-description" hidden></p>
         <nav id="detail-tabs" class="tabs subtabs detail-subtabs" aria-label="Dataset detail views" role="tablist" hidden></nav>
         <section id="detail-io" class="detail-panel" data-detail-panel="io" role="tabpanel" hidden>
           <h3>Workflow file flow</h3>
@@ -524,7 +539,7 @@ export class CorpusApp extends LitElement {
         <div id="detail"></div>
       </section>
       </section>
-      <footer>Reads persisted run files · refreshes every 2 seconds · APB failures remain inspectable</footer>
+      <footer>Reads saved run files · updates every 2 seconds while the selected run is running</footer>
     `
   }
 }

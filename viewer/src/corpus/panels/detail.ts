@@ -4,6 +4,7 @@ import type { CorpusApp } from '../shell/corpus-app.js'
 
 import { formatBytes, workflowFields } from '../model.js'
 import { fileUrl, sourceUrl } from '../lib/fetch.js'
+import { displayPath, displayPaths } from '../paths.js'
 import {
   artifactAttemptStorePath,
   artifactStorePath,
@@ -32,10 +33,10 @@ import {
 } from '../render/scientific.js'
 
 // Dataset table presentation and one selected dataset's lazy detail navigation.
-function fileCell (path: string, basename: string, parent: string, size: string | number | null | undefined, href = '', options: { directory?: boolean } = {}) {
+function fileCell (path: string, basename: string, parent: string, size: string | number | null | undefined, href = '', options: { directory?: boolean } = {}, shownPath = path) {
   if (!path) return '—'
   const host = document.createElement('div')
-  host.title = path
+  host.title = shownPath
   const name = document.createElement('strong')
   if (href) {
     name.append(fileLink(href, basename, options))
@@ -50,8 +51,15 @@ function fileCell (path: string, basename: string, parent: string, size: string 
   return host
 }
 
-/** Own selection, lazy scientific views and the dataset-column adapter. */
-export function createDetailPanel (app: CorpusApp, readRepresentation: (path: string) => Promise<Representation | null>, runPath: () => string) {
+/**
+ * Own selection, lazy scientific views and the dataset-column adapter. `dataRoot` is the
+ * run's recorded fixture store, for showing paths; `viewChanged` hears every change of the
+ * opened dataset, tab or level, so the address can follow.
+ */
+export function createDetailPanel (
+  app: CorpusApp, readRepresentation: (path: string) => Promise<Representation | null>, runPath: () => string,
+  dataRoot: () => string = () => '', viewChanged: () => void = () => {}
+) {
   let selected = ''
   let selectedRecord: DatasetReport | null | undefined = null
   let selectedOddities: DatasetOddities | null | undefined = null
@@ -60,8 +68,13 @@ export function createDetailPanel (app: CorpusApp, readRepresentation: (path: st
   let defaultTab = 'io'
   let sidebarStamp = ''
   let currentRows = new Map<string, DatasetRow>()
+  /** The keys of the opened file's levels and annotation tables, in tab order. */
+  let levelKeys: string[] = []
+  /** The level a shared link names, for the next file shown. */
+  let linkedLevel = ''
   let generation = 0
   const element = (id: string) => app.hostFor(id)
+  const roots = () => ({ run: runPath(), dataRoot: dataRoot() })
 
   function activateTab (key: string) {
     selectedTab = key
@@ -75,6 +88,7 @@ export function createDetailPanel (app: CorpusApp, readRepresentation: (path: st
       panel.hidden = panel.dataset.detailPanel !== key
       if (!panel.hidden) resizeDetailCharts(panel)
     }
+    viewChanged()
   }
 
   function tabKeydown (event: KeyboardEvent) {
@@ -154,6 +168,17 @@ export function createDetailPanel (app: CorpusApp, readRepresentation: (path: st
     currentRows.clear()
     element('file-list').replaceChildren()
     element('detail-title').textContent = 'Select a file to inspect its results'
+    element('detail-note').hidden = true
+  }
+
+  /** Show a level or annotation table under Levels, now if it is drawn, else when it is. */
+  function openLevel (key: string) {
+    selectedObject = key
+    const index = levelKeys.indexOf(key)
+    const buttons = element('show-more').querySelector('[data-detail-panel="anndata"]')
+      ?.querySelector('.representation-tabs')?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+    const button = index >= 0 ? buttons?.[index] : undefined
+    if (button && button.getAttribute('aria-selected') !== 'true') button.click()
   }
 
   function openTab (key: string) {
@@ -191,11 +216,15 @@ export function createDetailPanel (app: CorpusApp, readRepresentation: (path: st
     const changed = selected !== row.input_file || selectedRecord !== row.record || selectedOddities !== row.oddities
     const sameFile = selected === row.input_file
     const retainedTab = sameFile && !navigate ? selectedTab : ''
-    if (!sameFile) selectedObject = ''
+    if (!sameFile) selectedObject = linkedLevel
+    linkedLevel = ''
     selected = row.input_file
     selectedRecord = row.record
     selectedOddities = row.oddities
-    element('detail-title').textContent = `${row.software_name} · ${row.module} · ${row.input_file_name || row.input_file.split('/').at(-1)}`
+    element('detail-title').textContent = row.label
+    const note = element('detail-note')
+    note.textContent = row.note ? `Corpus note: ${row.note}` : ''
+    note.hidden = !row.note
     updateSidebarSelection()
     if (navigate) {
       app.select('files')
@@ -203,8 +232,9 @@ export function createDetailPanel (app: CorpusApp, readRepresentation: (path: st
     }
     if (!changed) return
     const activeGeneration = clearDetail()
+    levelKeys = []
     const selectedRun = runPath()
-    renderWorkflowFiles(element('detail-files'), row, runPath())
+    renderWorkflowFiles(element('detail-files'), row, runPath(), roots())
     const tabs = element('detail-tabs')
     const ioPanel = element('detail-io')
     const notices = element('detail-notices')
@@ -218,7 +248,13 @@ export function createDetailPanel (app: CorpusApp, readRepresentation: (path: st
     activateTab('io')
     const diagnostics = document.createElement('details')
     diagnostics.className = 'execution-diagnostics'
-    diagnostics.append(node('summary', 'Complete execution report'), jsonTree(row.record ?? {}))
+    // The report file keeps the recorded paths; the tree shows them as the rest of the page does.
+    const report = ['pending', 'running', 'interrupted'].includes(row.status) ? row.progress : row.path
+    diagnostics.append(
+      node('summary', 'Complete execution report'),
+      fileLink(fileUrl(`${selectedRun}/${report}`), 'Report JSON as recorded'),
+      jsonTree(displayPaths(row.record ?? {}, roots()))
+    )
     element('detail-diagnostics').replaceChildren(diagnostics)
     notices.replaceChildren(node('p', 'Loading scientific representation…', 'empty-note'))
     const result = await loadRepresentationArtifacts(
@@ -268,6 +304,7 @@ export function createDetailPanel (app: CorpusApp, readRepresentation: (path: st
       }
       const views = representationViews(preferred.representation)
       const objects = views.filter(view => ['level', 'annotation'].includes(view.kind))
+      levelKeys = objects.map(view => view.key)
       if (objects.length) {
         const panel = document.createElement('section')
         panel.className = 'detail-panel'
@@ -287,6 +324,7 @@ export function createDetailPanel (app: CorpusApp, readRepresentation: (path: st
               .indexOf(button as HTMLButtonElement)
             if (index >= 0) selectedObject = objects[index].key
             resizeDetailCharts(activePanel)
+            viewChanged()
           })
           if (activeGeneration !== generation) return
           const index = objects.findIndex(view => view.key === rememberedObject)
@@ -333,17 +371,20 @@ export function createDetailPanel (app: CorpusApp, readRepresentation: (path: st
     reset,
     show,
 
-    /** The opened dataset and its first-level tab, for a shared link. */
+    /** The opened dataset, its first-level tab and its level, for a shared link. */
     opened () {
-      return { dataset: selected, tab: selectedTab }
+      return { dataset: selected, tab: selectedTab, level: selectedObject }
     },
 
-    /** Open a shared link's dataset and tab; a dataset this run lacks stays unopened. */
-    async open (inputFile: string, tab: string) {
+    /** Open a shared link's dataset, tab and level; a dataset this run lacks stays unopened. */
+    async open (inputFile: string, tab: string, level = '') {
       const row = currentRows.get(inputFile)
       if (!row) return
+      linkedLevel = level
       await show(row, true)
+      linkedLevel = ''
       if (tab) openTab(tab)
+      if (level) openLevel(level)
     },
 
     /** Turn frozen workflow fields into dataset-table columns. */
@@ -357,6 +398,7 @@ export function createDetailPanel (app: CorpusApp, readRepresentation: (path: st
           width: 110,
           cellClick: (_event, cell) => { void show(rowForCell(cell), true) }
         },
+        { title: 'Dataset', field: 'label', minWidth: 200 },
         { title: 'Result', field: 'status', width: 110 },
         {
           title: 'Oddities', field: 'oddity_count', sorter: 'number', width: 150,
@@ -364,6 +406,7 @@ export function createDetailPanel (app: CorpusApp, readRepresentation: (path: st
         },
         { title: 'Module', field: 'module', minWidth: 120 },
         { title: 'Software', field: 'software_name', minWidth: 120 },
+        { title: 'Corpus note', field: 'note', minWidth: 120, maxWidth: 320, formatter: 'textarea' },
         {
           title: 'Input file',
           field: 'input_file_name',
@@ -393,7 +436,8 @@ export function createDetailPanel (app: CorpusApp, readRepresentation: (path: st
                 output.path.split('/').at(-2) ?? '',
                 output.size_bytes,
                 fileUrl(artifactAttemptStorePath(runPath(), row.output_dir, output.path)),
-                { directory: true }
+                { directory: true },
+                displayPath(output.path, roots())
               ))
             }
             return host
@@ -431,14 +475,11 @@ export function createDetailPanel (app: CorpusApp, readRepresentation: (path: st
     /** Refresh reports without changing the opened file when its chooser entry is filtered out. */
     async refresh (rows: DatasetRow[], sidebarRows: DatasetRow[] = rows) {
       currentRows = new Map(rows.map(row => [row.input_file, row]))
-      const softwareCounts = new Map<string, number>()
-      for (const row of rows) softwareCounts.set(row.software_name, (softwareCounts.get(row.software_name) ?? 0) + 1)
       const stamp = JSON.stringify({
         emptyRun: rows.length === 0,
-        repeatedSoftware: [...softwareCounts].filter(([, count]) => count > 1).map(([software]) => software),
         files: sidebarRows.map(row => [
           row.input_file, row.input_file_kind, row.input_file_size_bytes,
-          row.software_name, row.module, row.status
+          row.label, row.note, row.status
         ])
       })
       if (stamp !== sidebarStamp) {
@@ -449,21 +490,20 @@ export function createDetailPanel (app: CorpusApp, readRepresentation: (path: st
           button.className = 'file-list-item'
           button.dataset.inputFile = row.input_file
           button.dataset.status = row.status
-          button.title = `${row.input_file}\n${row.module} · ${row.status}`
+          button.title = [row.input_file, row.note, row.status].filter(Boolean).join('\n')
           const kind = row.input_file_kind
           const type = kind === 'folder' ? 'Folder' : kind === 'file' ? 'File' : 'Input'
           const size = formatBytes(row.input_file_size_bytes) || 'Size unavailable'
           const heading = node('span', '', 'file-list-heading')
           const icon = node('span', kind === 'folder' ? '📁' : kind === 'file' ? '📄' : '', 'file-list-icon')
           icon.setAttribute('aria-hidden', 'true')
-          heading.append(icon, node('strong', row.software_name, 'file-list-name'))
-          const module = (softwareCounts.get(row.software_name) ?? 0) > 1 ? row.module : ''
-          if (module) heading.append(node('span', `· ${module}`, 'file-list-module'))
+          // The label names software, version and module, unique within the run.
+          heading.append(icon, node('strong', row.label, 'file-list-name'))
           button.append(
             heading,
             node('span', `${type} · ${size}`, 'file-list-context')
           )
-          button.setAttribute('aria-label', [row.software_name, module, type.toLowerCase(), size, row.status].filter(Boolean).join(', '))
+          button.setAttribute('aria-label', [row.label, type.toLowerCase(), size, row.status].filter(Boolean).join(', '))
           button.addEventListener('click', () => {
             const current = currentRows.get(row.input_file)
             if (current) void show(current)

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { oddityCountLabel, oddityState, validatedOddities, withOddities } from '../../viewer/src/corpus/oddities.ts'
+import { attentionMetrics, oddityCountLabel, oddityState, validatedOddities, withOddities } from '../../viewer/src/corpus/oddities.ts'
 import { emptyDatasetFilters, filterDatasets } from '../../viewer/src/corpus/filters.ts'
 
 const metric = (status, value = 0) => ({
@@ -19,7 +19,7 @@ test('recorded zero, partial coverage, unavailable and missing summaries remain 
   assert.equal(oddityState(failed), 'Unavailable')
   assert.equal(oddityState(null), 'Not summarized')
   const rows = withOddities(['clean', 'old', 'attention', 'failed', 'missing'].map(name => ({ input_file: `${name}.tsv` })), summary)
-  assert.deepEqual(rows.map(oddityCountLabel), ['0', '0 · partial', '1', 'Unavailable', 'Not summarized'])
+  assert.deepEqual(rows.map(oddityCountLabel), ['0 metrics', '0 metrics · partial', '1 metric', 'Unavailable', 'Not summarized'])
   assert.deepEqual(filterDatasets(rows, { ...emptyDatasetFilters(), oddity_state: ['Needs attention'] }), [rows[2]])
   assert.equal(withOddities(rows, null)[2].oddity_count, null, 'cleared summaries must not keep old counts')
 })
@@ -28,4 +28,13 @@ test('summary validation refuses another run or an unsupported version', () => {
   assert.equal(validatedOddities(summary, 'routine'), summary)
   assert.throws(() => validatedOddities(summary, 'other'), /mismatched/)
   assert.throws(() => validatedOddities({ ...summary, format_version: 1 }, 'routine'), /Unsupported/)
+})
+
+test('a metric needing attention at several levels counts once, as the Oddities tab counts it', () => {
+  const levels = ['peptidoform_ion', 'peptide', 'protein'].map(scope => ({ ...metric('attention', 3), scope }))
+  const report = { ...clean, input_file: 'levels.tsv', metrics: [...levels, { ...metric('attention'), name: 'other' }] }
+  assert.equal(attentionMetrics(report), 2)
+  const [row] = withOddities([{ input_file: 'levels.tsv' }], { ...summary, datasets: [report] })
+  assert.equal(row.oddity_count, 2)
+  assert.equal(oddityCountLabel(row), '2 metrics')
 })

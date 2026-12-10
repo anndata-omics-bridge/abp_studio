@@ -210,6 +210,34 @@ test('workspace and insight tabs support wrapping arrows, Home and End with matc
   assert.equal(app.tab, 'insights')
 })
 
+test('settings sub-tabs are a tablist wired to their panels, with arrow-key navigation', () => {
+  const app = createShell()
+  const buttons = tabButtons(app, 'data-settings-tab')
+  assert.equal(buttons.length, 6)
+  for (const button of buttons) {
+    const id = button.match(/data-settings-tab=([^\s>]+)/)[1]
+    assert.match(button, /role="tab"/)
+    assert.match(button, new RegExp(`id=settings-tab-${id}`))
+    assert.match(button, new RegExp(`aria-controls=${id}`))
+  }
+  assert.match(markup(app.render()), /id="workflow-source" class="settings-panel" role="tabpanel" aria-labelledby="settings-tab-workflow-source"/)
+  assert.match(markup(app.render()), /role="tablist" aria-label="Settings and input views"/)
+  const settingsKey = keyboard(app, 'data-settings-tab')
+  assert.deepEqual(settingsKey('End'), { focused: 5, prevented: true })
+  assert.equal(app.settingsTab, 'workflow-source')
+})
+
+test('the page names itself apb-studio, says what it shows and links the site', () => {
+  const app = createShell()
+  let rendered = markup(app.render())
+  assert.match(rendered, /<h1 class="brand">apb-studio<\/h1>/)
+  assert.match(rendered, /class="lead">\s*Saved corpus runs: which datasets each workflow converted or exported/)
+  assert.doesNotMatch(rendered, /class="links"/, 'a viewer served on its own has no site links')
+  assert.doesNotMatch(rendered, /every 2 seconds ·/)
+  app.links = [{ label: 'ProteoBridge', href: '../' }]
+  rendered = markup(app.render())
+  assert.match(rendered, /class="links"><a href=\.\.\/>ProteoBridge<\/a>/)
+})
 
 function run (corpus, workflow, format, datasets = 1) {
   return {

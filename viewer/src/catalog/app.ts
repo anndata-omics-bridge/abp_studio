@@ -2,7 +2,7 @@ import './app.css'
 import { Bundle, Catalog, catalog_table, DataCatalog, MissingRequiredField, read_parsed_levels, rule_coverage, sets, UnresolvedField } from '../shared/apb-catalog.js'
 import type { Tabulator } from '../shared/tabulator.js'
 import { appFields, COVERAGE_FIELDS, coverage, keyColumns } from './projections/coverage.js'
-import { softwareList, versionEntries } from './projections/software.js'
+import { fieldCount, softwareList, versionEntries } from './projections/software.js'
 import { layerTable } from './projections/console.js'
 import { CatalogDraft, parseRuleLevels, parseSchemas, READ_ONLY } from './projections/editor.js'
 import type { Cells } from './projections/editor.js'
@@ -12,6 +12,7 @@ import { download, mountEditor } from './render/editor.js'
 import { mountTable } from './render/tabulator.js'
 import './shell/catalog-app.js'
 import '../shared/attribution.js'
+import { loadSiteLinks } from '../shared/site.js'
 import type { Filter, Resource, Row, Tab, Table, TableView } from './types.js'
 
 // Load the bundle once, through apb-catalog-ts. Every tab is a projection of what it
@@ -158,9 +159,9 @@ class BundleViews {
         })
       ]
       case 'meanings': return this.meanings(filter)
-      case 'coverage': return [tableView('coverage', 'Coverage: what a converted result lacks', 'A gap report. Each row is one software version and level, checked against what its set requires (requirements.csv, per level and slot) and naming the keys it has no column for. Read Spectronaut, 19–20, peptidoform_fragment, warn, recommended peptidoform_fragment in var as: a Spectronaut 19–20 result, on its fragment level, has no var column for the key peptidoform_fragment, which apb recommends. Only sets with requirements appear, today apb and abundance; the columns a result does have are in Meanings.', coverage(chosen(this.coverage, filter)), COVERAGE_FIELDS)]
+      case 'coverage': return [tableView('coverage', 'Coverage: what a converted result lacks', 'A gap report. Each row is one software version and level, checked against what its set requires (the requirement column of terms.csv, per level and slot) and naming the keys it has no column for. verdict: fail when a required key is missing, warn when a recommended one is, pass otherwise. Read Spectronaut, 19–20, peptidoform_fragment, warn, recommended peptidoform_fragment in var as: a Spectronaut 19–20 result, on its fragment level, has no var column for the key peptidoform_fragment, which apb recommends. Only sets with requirements appear, today apb and abundance; the columns a result does have are in Meanings.', coverage(chosen(this.coverage, filter)), COVERAGE_FIELDS)]
       case 'long': return [tableView('long', 'Long table', 'One row per entry and software version it applies to, as apb-catalog table prints it.', { columns: this.long.columns, rows: chosen(this.long.rows, filter) })]
-      case 'software': return [tableView('software', 'Software versions', 'The software versions APB2 supports, from versions.csv, one row per level. entries: how many cataloged columns that version writes on that level, in the chosen set and slot; click a row to list them.', this.software(filter))]
+      case 'software': return [tableView('software', 'Software versions', 'The software versions APB2 supports, from versions.csv, one row per level. fields: how many distinct cataloged layers and columns that version writes on that level, in the chosen set and slot; a field several sets catalog counts once. Click a row, or focus it and press Enter, to list its entries.', this.software(filter))]
     }
     const resource = this.resources.find(({ name }) => tab === `table:${name}`)
     if (!resource) throw new Error(`No catalog tab ${tab}`)
@@ -187,9 +188,10 @@ class BundleViews {
   detail (level: Row, filter: Filter): TableView[] {
     const { set, location } = filter
     const entries = versionEntries({ columns: this.long.columns, rows: chosen(this.long.rows, { ...filter, level: '' }) }, level)
-    const title = `${cellText(level.software)} ${cellText(level.version)}, ${cellText(level.level)}: ${entries.rows.length} entries`
+    const fields = fieldCount(entries.rows)
+    const title = `${cellText(level.software)} ${cellText(level.version)}, ${cellText(level.level)}: ${fields} fields in ${entries.rows.length} entries`
     const where = `${set === '' ? 'every set' : `set ${set}`}${location === '' ? '' : `, ${location} only`}`
-    return [tableView('version', title, `The entries the count names: each a column this version writes on this level, in ${where}. name is the column, key what it means.`, entries)]
+    return [tableView('version', title, `The entries behind the count, one per set and field: each a layer or column this version writes on this level, in ${where}; a field several sets catalog has one entry per set. name is the field, key what it means.`, entries)]
   }
 }
 
@@ -197,12 +199,15 @@ async function main (): Promise<void> {
   const app = document.querySelector('catalog-app')
   if (!app) throw new Error('Catalog viewer shell is missing')
   try {
-    const catalog = new BundleViews(await Bundle.load(manifestUrl()))
+    const [bundle, links] = await Promise.all([Bundle.load(manifestUrl()), loadSiteLinks()])
+    const catalog = new BundleViews(bundle)
+    app.links = links
     app.sets = catalog.sets
     app.levels = catalog.levels
     app.locations = LOCATIONS
     app.tabs = catalog.tabs
-    app.tab = catalog.tabs[0]?.id ?? app.tab
+    // Open on the answer to "which column holds which quantity, for each tool and version".
+    app.tab = 'meanings'
     app.status = `bundle ${catalog.bundle.version} · ${catalog.sets.length} sets · ${catalog.resources.length} catalog tables`
     await app.updateComplete
     const report = (error: unknown): void => { app.error = String(error) }

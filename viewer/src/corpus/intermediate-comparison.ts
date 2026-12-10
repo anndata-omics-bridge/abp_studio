@@ -3,12 +3,12 @@ import type { DatasetRow, IntermediateComparison } from './types.js'
 // Pure projection of the per-dataset comparison files; the viewer computes no comparison.
 
 export const COMPARISON_HEADINGS = [
-  'Software', 'Module', 'Dataset', 'Rows APB', 'Rows ProteoBench', 'Shared',
+  'Dataset', 'Rows APB', 'Rows ProteoBench', 'Shared',
   'Only APB', 'Only ProteoBench', 'Species disagree', 'Most differing column',
   'Species-level columns', 'Fixed mods stripped'
 ]
 
-export const SPECIES_HEADINGS = ['Software', 'Dataset', 'Column', 'Species', 'Shared', 'APB', 'ProteoBench', 'Δ']
+export const SPECIES_HEADINGS = ['Dataset', 'Column', 'Species', 'Shared', 'APB', 'ProteoBench', 'Δ']
 
 /** The comparison step's document, or null for a file of another format. */
 export function validatedIntermediateComparison (document: unknown): IntermediateComparison | null {
@@ -50,13 +50,13 @@ function comparisonOf (row: DatasetRow, files: Map<string, IntermediateCompariso
   return path == null ? null : files.get(path) ?? null
 }
 
-/** One line per dataset with a comparison file, in the order of the given rows. */
+/** One line per dataset with a comparison file, in the order of the given rows; the label names software, version and module. */
 export function comparisonRows (rows: DatasetRow[], files: Map<string, IntermediateComparison | null>): unknown[][] {
   return rows.flatMap(row => {
     const comparison = comparisonOf(row, files)
     if (!comparison) return []
     return [[
-      row.software_name, row.module, row.input_file_parent,
+      row.label,
       comparison.apb_rows, comparison.proteobench_rows, comparison.shared,
       comparison.only_apb, comparison.only_proteobench, comparison.species_disagreements,
       mostDiffering(comparison), speciesLevel(comparison),
@@ -68,7 +68,7 @@ export function comparisonRows (rows: DatasetRow[], files: Map<string, Intermedi
 /** One line per dataset, species-level column and species: APB's value beside ProteoBench's. */
 export function speciesRows (rows: DatasetRow[], files: Map<string, IntermediateComparison | null>): unknown[][] {
   return rows.flatMap(row => (comparisonOf(row, files)?.species_differences ?? []).map(item => [
-    row.software_name, row.input_file_parent, item.column, item.species, item.compared,
+    row.label, item.column, item.species, item.compared,
     item.apb, item.proteobench, item.difference
   ]))
 }

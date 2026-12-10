@@ -730,7 +730,7 @@ test('viewer exposes corpus charts and frozen input metadata', () => {
   assert.match(shell, /\['input-metadata', 'Input sizes'\]/)
   assert.match(application, /manifest\.input_metadata/)
   assert.match(visualizations, /renderPlot\(/)
-  assert.match(visualizations, /timingFacetFigure\(chart\.points, xAxis\)/)
+  assert.match(visualizations, /timingFacetFigure\(chart\.points, xAxis, \[\.\.\.colors\.keys\(\)\]\)/)
   assert.match(plotly, /Plotly\.react/)
   assert.match(visualizations, /xAxisChoices\(views\)/)
   assert.match(visualizations, /Total workflow runtime \(seconds\)/)
@@ -747,7 +747,7 @@ test('viewer exposes corpus charts and frozen input metadata', () => {
   assert.match(visualizations, /if \(tabs\.dataset\.views === signature\) return/)
   assert.match(visualizations, /panel\.querySelectorAll(?:<[^>]+>)?\('\.chart'\)/)
   assert.match(visualizations, /chartLayout\(chart\.x, chart\.y, Boolean\(traces\.length\)\)/)
-  assert.match(styles, /\.subtabs\s*\{[^}]*overflow-x:\s*auto/)
+  assert.match(styles, /\.subtabs\s*\{[^}]*flex-wrap:\s*wrap/, 'every sub-tab stays in sight')
 })
 
 test('run selection comes from the catalog file runs write, never a computed route', () => {
@@ -766,7 +766,7 @@ test('dataset table stays compact while show more exposes every artifact and the
   assert.match(detail, /title: 'Input file',[\s\S]*field: 'input_file_name'/)
   assert.match(detail, /title: 'Output',[\s\S]*field: 'output_file_name'/)
   assert.match(detail, /row\.input_file_parent/)
-  assert.match(detail, /renderWorkflowFiles\(element\('detail-files'\), row, runPath\(\)\)/)
+  assert.match(detail, /renderWorkflowFiles\(element\('detail-files'\), row, runPath\(\), roots\(\)\)/)
   assert.match(detail, /Complete execution report/)
   assert.match(detail, /renderApbMetadata/)
   assert.match(detail, /renderRepresentationJson/)

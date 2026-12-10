@@ -17,25 +17,33 @@ function written (row: Row): boolean {
   return row.producer !== null && row.producer !== undefined
 }
 
-/** A row's qualifier values, from its `qualifier.<name>` columns, as `name=value` sorted by name. */
-function qualifierPairs (row: Row): string[] {
-  return Object.entries(row)
-    .filter(([column, value]) => column.startsWith('qualifier.') && value !== null && value !== undefined)
-    .map(([column, value]) => `${column.slice('qualifier.'.length)}=${cellText(value)}`)
-    .sort()
+/** The distinct texts `column` holds in `rows`, missing values left out, in first-seen order. */
+function valuesOf (rows: Row[], column: string): string[] {
+  return [...new Set(rows.map(row => cellText(row[column])).filter(text => text !== ''))]
 }
 
-/** What one key stands for: its kind, the qualifier values it fixes, and where it lives. */
-function keyMeaning (row: Row): string {
-  const slot = cellText(row.slot)
-  return [cellText(row.kind), ...qualifierPairs(row), slot === '' ? '' : `in ${slot}`].filter(part => part !== '').join(', ')
+/** What one key stands for, from every row that names it: its kind, the qualifier values and slot
+ * all its rows share, and the qualifiers whose values differ between software versions. */
+function keyMeaning (rows: Row[]): string {
+  const qualifiers = [...new Set(rows.flatMap(row => Object.keys(row).filter(column => column.startsWith('qualifier.'))))].sort()
+  const shared: string[] = []
+  const varying: string[] = []
+  for (const column of qualifiers) {
+    const values = valuesOf(rows, column)
+    const name = column.slice('qualifier.'.length)
+    if (values.length === 1) shared.push(`${name}=${values[0] ?? ''}`)
+    else if (values.length > 1) varying.push(name)
+  }
+  const slots = valuesOf(rows, 'slot')
+  const meaning = [...valuesOf(rows, 'kind'), ...shared, slots.length === 0 ? '' : `in ${slots.join(' or ')}`].filter(part => part !== '').join(', ')
+  return varying.length === 0 ? meaning : `${meaning}; ${varying.join(', ')} ${varying.length === 1 ? 'varies' : 'vary'} by software version`
 }
 
 /** One set's keys as columns: one row per software version and level, each cell the column
  * holding that key, or `missing required` (recommended, optional) for a required key the version lacks.
  * Fields an app writes are left to appFields. */
 export function keyColumns (rows: Row[]): { table: Table; keys: Field[] } {
-  const keys = new Map<string, string>()
+  const keys = new Map<string, Row[]>()
   const lines = new Map<string, Row>()
   for (const row of rows) {
     if (written(row)) continue
@@ -43,14 +51,14 @@ export function keyColumns (rows: Row[]): { table: Table; keys: Field[] } {
     lines.set(keyOf(row, ROW_COLUMNS), line)
     if (row.key === null || row.key === undefined) continue
     const key = cellText(row.key)
-    if (!keys.has(key) || keys.get(key) === '') keys.set(key, keyMeaning(row))
+    keys.set(key, [...(keys.get(key) ?? []), row])
     const cell = row.name === null ? `missing ${cellText(row.requirement)}` : cellText(row.name)
     const before = cellText(line[key])
     line[key] = before === '' ? cell : `${before}, ${cell}`
   }
   return {
     table: { columns: [...ROW_COLUMNS, ...keys.keys()], rows: [...lines.values()] },
-    keys: [...keys].map(([name, description]) => ({ name, description }))
+    keys: [...keys].map(([name, named]) => ({ name, description: keyMeaning(named) }))
   }
 }
 
@@ -76,7 +84,7 @@ function missingText (row: Row): string {
 
 /** What each coverage column holds, for its header tooltip and legend. */
 export const COVERAGE_FIELDS: Field[] = [
-  { name: 'set', description: 'The set whose requirements.csv rows judge the result.' },
+  { name: 'set', description: 'The set whose terms judge the result, by the requirement column of terms.csv.' },
   { name: 'software', description: 'The quantification software.' },
   { name: 'version', description: 'The software versions one APB2 rule converts, as versions.csv labels them.' },
   { name: 'level', description: 'The quantification level of the converted result: requirements differ per level, since a protein row has no peptide sequence and a fragment row needs its fragment id.' },

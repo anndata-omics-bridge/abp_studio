@@ -10,6 +10,13 @@ const DEFAULTS: Options = {
   columnDefaults: { headerHozAlign: 'left', resizable: true }
 }
 
+/** A header filter is labelled by its column, so a screen reader says what it filters. */
+function labelledFilters (columns: ColumnDefinition[], options: Options): ColumnDefinition[] {
+  return columns.map(column => (column.headerFilter ?? options.columnDefaults?.headerFilter) && column.field
+    ? { headerFilterParams: { elementAttributes: { 'aria-label': `Filter ${column.title || column.field}` } }, ...column }
+    : column)
+}
+
 /** Mount one table and wait until its methods are ready. */
 export async function mountTable (host: HTMLElement, rows: object[], columns: ColumnDefinition[], options: Options = {}): Promise<Tabulator> {
   host.replaceChildren()
@@ -21,7 +28,7 @@ export async function mountTable (host: HTMLElement, rows: object[], columns: Co
       ...(options.columnDefaults ?? {})
     },
     data: rows,
-    columns
+    columns: labelledFilters(columns, options)
   })
   await new Promise<void>(resolve => table.on('tableBuilt', resolve))
   return table

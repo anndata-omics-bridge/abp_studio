@@ -19,6 +19,8 @@ export interface ProteobenchReference {
 
 // The viewer reads only files: runs under data/ and the fixture store under fixtures/, so a
 // plain file server can serve both. HTTP reads stay on the viewer origin so Vite can proxy them.
+// Every read revalidates (`no-cache`): a running corpus rewrites its files, and an unchanged
+// file on a published site costs a 304.
 function treePath (tree: 'data' | 'fixtures', path: string): string {
   return `${tree}/${path.split('/').map(encodeURIComponent).join('/')}`
 }
@@ -54,7 +56,7 @@ function isSchemaDocument (value: unknown): value is SchemaDocument {
 }
 
 export async function readCatalog (): Promise<Catalog> {
-  const response = await fetch(dataUrl('index.json'), { cache: 'no-store' })
+  const response = await fetch(dataUrl('index.json'), { cache: 'no-cache' })
   if (!response.ok) throw new Error(`catalog: HTTP ${response.status}`)
   const document: unknown = await response.json()
   if (!isSchemaDocument(document)) throw new Error('Unsupported catalog schema')
@@ -77,7 +79,7 @@ export async function readCatalog (): Promise<Catalog> {
 
 /** Read the file or folder kind the run recorded for each selected input. */
 export async function readInputKinds (context: string): Promise<Record<string, InputKind>> {
-  const response = await fetch(dataUrl(`${context}/input_kinds.json`), { cache: 'no-store' })
+  const response = await fetch(dataUrl(`${context}/input_kinds.json`), { cache: 'no-cache' })
   if (response.status === 404) return {}
   if (!response.ok) throw new Error(`input kinds: HTTP ${response.status}`)
   const document: unknown = await response.json()
@@ -92,7 +94,7 @@ export async function readInputKinds (context: string): Promise<Record<string, I
 
 /** Read the downloaded ProteoBench JSON the run recorded for each selected submission. */
 export async function readProteobenchReferences (context: string): Promise<Map<string, ProteobenchReference>> {
-  const response = await fetch(dataUrl(`${context}/proteobench_references.json`), { cache: 'no-store' })
+  const response = await fetch(dataUrl(`${context}/proteobench_references.json`), { cache: 'no-cache' })
   if (response.status === 404) return new Map()
   if (!response.ok) throw new Error(`ProteoBench references: HTTP ${response.status}`)
   const document: unknown = await response.json()
@@ -120,7 +122,7 @@ export async function readStore<T = SchemaDocument> (path: string, kind?: 'json'
 export async function readStore (path: string, kind: 'csv' | 'tsv'): Promise<CsvRows | null>
 export async function readStore (path: string, kind: 'text'): Promise<string | null>
 export async function readStore (path: string, kind: 'json' | 'csv' | 'tsv' | 'text' = 'json'): Promise<SchemaDocument | CsvRows | string | null> {
-  const response = await fetch(dataUrl(path), { cache: 'no-store' })
+  const response = await fetch(dataUrl(path), { cache: 'no-cache' })
   if (response.status === 404) return null
   if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`)
   if (kind === 'json') {
@@ -136,7 +138,7 @@ export async function readStore (path: string, kind: 'json' | 'csv' | 'tsv' | 't
 
 /** Representation and timing sidecars define their own validators. */
 export async function readStoreJson (path: string): Promise<unknown> {
-  const response = await fetch(dataUrl(path), { cache: 'no-store' })
+  const response = await fetch(dataUrl(path), { cache: 'no-cache' })
   if (response.status === 404) return null
   if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`)
   return response.json()

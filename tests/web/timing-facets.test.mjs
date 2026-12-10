@@ -9,11 +9,11 @@ function point (phase, software, seconds) {
     phase, software_name: software, duration_seconds: seconds,
     input_size_mib: 100, ion_variables: 50000,
     input_file: `${software}.tsv`, module: 'dia_aif',
-    step: 'convert', tool: 'apb2', status: 'succeeded', timing_path: '/run/timings.json'
+    step: 'convert', tool: 'apb2', status: 'succeeded', timing_path: '/run/timings.json', label: `${software} 1.0 · dia_aif`
   }
 }
 
-test('tool phases are faceted with one shared software legend and visible write panel', () => {
+test('tool phases are faceted with the software legend left to the panel and a visible write panel', () => {
   const figure = timingFacetFigure([
     point('compile', 'DIA-NN', 1), point('compile', 'MaxQuant', 2),
     point('read', 'DIA-NN', 3), point('parse', 'MaxQuant', 4),
@@ -22,11 +22,9 @@ test('tool phases are faceted with one shared software legend and visible write 
 
   assert.deepEqual(figure.phases, ['compile', 'read', 'parse', 'write'])
   assert.deepEqual(figure.layout.annotations.map(annotation => annotation.text), figure.phases)
-  assert.deepEqual(figure.traces.filter(trace => trace.showlegend).map(trace => trace.name), [
-    'DIA-NN', 'MaxQuant'
-  ])
-  assert.deepEqual(new Set(figure.traces.map(trace => trace.legendgroup)),
-    new Set(['DIA-NN', 'MaxQuant']))
+  assert.deepEqual(figure.traces.filter(trace => trace.showlegend), [], 'the panel draws one HTML legend')
+  assert.equal(figure.layout.showlegend, false)
+  assert.deepEqual(new Set(figure.traces.map(trace => trace.name)), new Set(['DIA-NN', 'MaxQuant']))
   assert.equal(figure.traces.find(trace => trace.yaxis === 'y4').y[0], 5)
   assert.equal(figure.traces.find(trace => trace.name === 'DIA-NN' && trace.yaxis === 'y').marker.color,
     figure.traces.find(trace => trace.name === 'DIA-NN' && trace.yaxis === 'y4').marker.color)
@@ -68,4 +66,10 @@ test('linear and log controls update every facet axis without invalid log-to-zer
   assert.equal(logarithmicX.xaxis.type, 'log')
   assert.equal(logarithmicX.xaxis2.type, 'log')
   assert.equal(logarithmicX.xaxis2.matches, 'x')
+})
+
+test('a phase colours software from the run\'s whole list, as every other chart does', () => {
+  const figure = timingFacetFigure([point('read', 'MaxQuant', 1)], 'input_size_mib', ['AlphaDIA', 'DIA-NN', 'MaxQuant'])
+  assert.equal(figure.traces[0].marker.color, '#2ca02c', 'MaxQuant keeps its run colour though it is the only software shown')
+  assert.deepEqual(figure.traces[0].text, ['MaxQuant 1.0 · dia_aif'], 'hover names the dataset by its label')
 })

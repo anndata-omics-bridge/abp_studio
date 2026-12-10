@@ -65,10 +65,16 @@ export interface Catalog { schema_version: 2; store_root?: string; runs?: string
 export interface Operation { updated_at?: string; status?: string }
 export interface CatalogRun { path: string; manifest: RunManifest; outputExtensions?: string[] }
 export interface RunChoice extends CatalogRun { label: string }
+/** How a reader sees one dataset of a run; see model.datasetNames. */
+export interface DatasetName { module: string; label: string; note: string }
 export interface DatasetRow extends ReportLink {
   [field: string]: unknown
   module: string
   software_name: string
+  /** Software, version and module, unique within the run. */
+  label: string
+  /** The corpus file's note for this dataset; empty when it has none. */
+  note: string
   vendor_parameter_files?: string
   input_file_name: string
   input_file_parent: string
@@ -162,6 +168,7 @@ export interface ToolTimings {
 export type ToolTimingDocument = ToolTimings
 export interface DatasetPoint {
   input_file: string
+  label: string
   module: string
   software_name: string
   input_size_mib: number | null

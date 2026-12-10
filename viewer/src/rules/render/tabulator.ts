@@ -32,7 +32,8 @@ function definition (column: Column): ColumnDefinition {
   }
 }
 
-/** Mount one view as a titled section; `select` hears which of the view's rows was clicked. */
+/** Mount one view as a titled section; `select` hears which of the view's rows was clicked, or
+ * focused and opened with Enter. */
 export async function mountTable (host: HTMLElement, view: TableView, select?: (row: Row) => void): Promise<Tabulator> {
   const section = document.createElement('section')
   section.className = 'view'
@@ -68,13 +69,30 @@ export async function mountTable (host: HTMLElement, view: TableView, select?: (
     ...Object.fromEntries(view.columns.map(({ field }) => [field, cellText(row[field])])),
     [ROW]: index
   }))
-  const table = new TabulatorFull(body, { ...DEFAULTS, index: ROW, data, columns: view.columns.map(definition) })
+  // A row that opens something takes the keyboard focus, and remembers which of the view's rows it is.
+  const focusable: Options = select
+    ? {
+        rowFormatter: tableRow => {
+          const element = tableRow.getElement()
+          element.tabIndex = 0
+          element.dataset.row = String(tableRow.getIndex())
+        }
+      }
+    : {}
+  const table = new TabulatorFull(body, { ...DEFAULTS, ...focusable, index: ROW, data, columns: view.columns.map(definition) })
   await new Promise<void>(resolve => table.on('tableBuilt', resolve))
   if (select) {
     table.on('rowClick', (_event, tableRow) => {
       const index: unknown = tableRow.getIndex()
       const row = typeof index === 'number' ? view.rows[index] : undefined
       if (row) select(row)
+    })
+    body.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' || !(event.target instanceof HTMLElement)) return
+      const row = view.rows[Number(event.target.closest<HTMLElement>('.tabulator-row')?.dataset.row)]
+      if (!row) return
+      event.preventDefault()
+      select(row)
     })
   }
   return table

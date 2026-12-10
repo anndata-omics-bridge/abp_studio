@@ -1,8 +1,10 @@
 import { emptyCsv, readCatalog, readInputKinds, readProteobenchReferences, readStore, readStoreJson } from './lib/fetch.js'
+import type { ProteobenchReference } from './lib/fetch.js'
 import { emptyDatasetFilters, filterDatasets } from './filters.js'
 import {
   chartViews,
   counts,
+  datasetNames,
   datasetRows,
   runChoices,
   scientificOutputExtensions,
@@ -30,11 +32,12 @@ import { validatedToolTimings } from './tool-timings.js'
 import type { CorpusApp } from './shell/corpus-app.js'
 import './shell/corpus-app.js'
 import '../shared/attribution.js'
+import { loadSiteLinks } from '../shared/site.js'
 import './app.css'
 import './representation.css'
 import './json-viewer.css'
 import type { ColumnDefinition, Tabulator } from '../shared/tabulator.js'
-import type { Artifact, CatalogRun, CsvRows, DatasetReport, DatasetRow, InputKind, IntermediateComparison, Operation, RunChoice, RunManifest, RunOddities, RunSearchSettings, ToolTimings } from './types.js'
+import type { Artifact, CatalogRun, CsvRows, DatasetName, DatasetReport, DatasetRow, InputKind, IntermediateComparison, Operation, RunChoice, RunManifest, RunOddities, RunSearchSettings, ToolTimings } from './types.js'
 import type { ExecutionSettings } from './panels/settings.js'
 
 type DetailPanel = ReturnType<typeof createDetailPanel>
@@ -46,9 +49,15 @@ interface ViewerState {
   requested: string
   manifestStamp: string
   operationStamp: string
-  storeRoot: string
+  /** The shown run's operation status; the viewer polls only while it is `running`. */
+  operationStatus: string
   manifest: RunManifest | null
   corpus: CsvRows
+  /** The corpus file's inventory, `dataset,note`, as the run froze it. */
+  inventory: CsvRows
+  /** ProteoBench's JSON per submission, as the run recorded it; null until read. */
+  references: Map<string, ProteobenchReference> | null
+  names: Map<string, DatasetName>
   inputMetadata: CsvRows
   inputKinds: Record<string, InputKind>
   workflowRows: CsvRows
@@ -75,9 +84,12 @@ const state: ViewerState = {
   requested: '',
   manifestStamp: '',
   operationStamp: '',
-  storeRoot: '',
+  operationStatus: '',
   manifest: null,
   corpus: emptyCsv(),
+  inventory: emptyCsv(),
+  references: null,
+  names: new Map(),
   inputMetadata: emptyCsv(),
   inputKinds: {},
   workflowRows: emptyCsv(),
@@ -99,11 +111,36 @@ let pendingView: ViewLink | null = null
 let refreshing = false
 let refreshPending = false
 let refreshTimer: number | undefined
+/** Refreshes failed in a row; a failed read is retried, less often each time. */
+let failures = 0
 
 function host (app: CorpusApp, id: string) { return app.hostFor(id) }
 
 /** Score comparison and ProteoBench scores exist only for runs using apb-proteobench. */
 function proteobenchTab (app: CorpusApp) { return app.insightTab === 'scores' || app.insightTab === 'proteobench-scores' }
+
+/** The run's software names, sorted: every chart and legend colours by this list. */
+function runSoftware (): string[] {
+  return [...new Set(state.rows.map(row => row.software_name))].sort()
+}
+
+/** A ProteoBench JSON's software version; ProteoBench writes "nan" for none. */
+function softwareVersion (document: unknown): string {
+  const version = document && typeof document === 'object' && 'software_version' in document ? document.software_version : null
+  return typeof version === 'string' && version.trim() !== 'nan' ? version.trim() : ''
+}
+
+/** The versions the run recorded beside its ProteoBench submissions, for dataset labels. */
+async function readVersions (directory: string): Promise<Map<string, string>> {
+  try {
+    state.references = await readProteobenchReferences(directory)
+  } catch (error) {
+    // Labels go without versions; Score comparison reads the file again and reports the error.
+    console.warn(`Cannot read ProteoBench references for ${directory}: ${error}`)
+    return new Map()
+  }
+  return new Map([...state.references].map(([input, reference]) => [input, softwareVersion(reference.document)]))
+}
 
 function ionDimensions (): Map<string, number | null> {
   return new Map([...state.representationFiles].map(([path, summary]) => [path, summary?.ionVariables ?? null]))
@@ -164,15 +201,19 @@ async function loadRun (app: CorpusApp, detail: DetailPanel, settings: SettingsP
   state.searchSettings = null
   state.searchSettingsStamp = ''
   state.operationStamp = ''
+  state.operationStatus = ''
+  state.references = null
   const manifest = choice.manifest
   app.hasProteobench = Boolean(manifest.tools?.['apb-proteobench'])
   if (!app.hasProteobench && (proteobenchTab(app) || app.insightTab === 'intermediate-comparison')) app.selectInsight('results')
   updateSummary(app, 'Loading run…', 0, {}, [])
   settings.clear()
   host(app, 'scheduler-log').textContent = ''
-  await visualizations.render(chartViews([]))
+  await visualizations.render(chartViews([]), [])
   await scores.render(directory, [], new Map(), [])
   state.corpus = await readStore(`${state.run}/${manifest.corpus}`, 'csv') ?? emptyCsv()
+  state.inventory = await readStore(`${state.run}/${manifest.source_corpus}`, 'csv') ?? emptyCsv()
+  state.names = datasetNames(state.corpus, state.inventory, await readVersions(state.run))
   state.inputMetadata = manifest.input_metadata
     ? await readStore(`${state.run}/${manifest.input_metadata}`, 'csv') ?? emptyCsv()
     : emptyCsv()
@@ -187,10 +228,10 @@ async function loadRun (app: CorpusApp, detail: DetailPanel, settings: SettingsP
   if (!config) throw new Error('Run execution settings are missing')
   await settings.renderRun({
     directory: state.run,
-    storeRoot: state.storeRoot,
     manifest,
     config,
     corpus: state.corpus,
+    inventory: state.inventory,
     inputMetadata: state.inputMetadata,
     workflowRows: state.workflowRows
   })
@@ -214,8 +255,9 @@ function renderSelection (app: CorpusApp, detail: DetailPanel, visualizations: V
     await detail.refresh(state.rows, rows)
     // Charts and scores draw once, after a first load has read their timing and representation files.
     if (!state.chartsPending) {
-      await visualizations.render(chartViews(rows, state.timingFiles, ionDimensions()))
-      await scores.render(state.run, rows, state.representationFiles, [...new Set(state.rows.map(row => row.software_name))].sort())
+      const software = runSoftware()
+      await visualizations.render(chartViews(rows, state.timingFiles, ionDimensions()), software)
+      await scores.render(state.run, rows, state.representationFiles, software)
       renderIntermediateComparison(host(app, 'intermediate-comparison'), rows, state.comparisonFiles)
     }
     renderOdditiesSummary(host(app, 'oddities'), state.oddities)
@@ -277,7 +319,7 @@ async function readArtifactCache<T> (
 function currentRows (manifest: RunManifest, progress: Map<string, DatasetReport | null>, operation: Operation | null): DatasetRow[] {
   const rows = datasetRows(
     manifest, state.corpus, state.inputMetadata, state.reports, progress,
-    operation, state.workflowRows, ionDimensions()
+    operation, state.workflowRows, ionDimensions(), state.names
   ).map(row => ({ ...row, input_file_kind: state.inputKinds[row.input_file] ?? null }))
   return withOddities(rows, state.oddities)
 }
@@ -293,6 +335,7 @@ async function refreshRun (app: CorpusApp, detail: DetailPanel, visualizations: 
   if (!state.manifest) return
   const manifest = state.manifest
   const operation = await readStore<Operation>(`${state.run}/operation.json`)
+  state.operationStatus = operation?.status ?? ''
   const odditiesDocument = await readStoreJson(`${state.run}/oddities.json`)
   const odditiesStamp = JSON.stringify(odditiesDocument)
   if (odditiesStamp !== state.odditiesStamp) {
@@ -374,7 +417,29 @@ async function applyPendingView (app: CorpusApp, detail: DetailPanel) {
   pendingView = null
   if (state.run !== view.run) return
   app.applyView(view)
-  if (view.tab === 'files' && view.dataset) await detail.open(view.dataset, view.detail)
+  if (view.tab === 'files' && view.dataset) await detail.open(view.dataset, view.detail, view.level)
+}
+
+/** The view on screen, as a link names it. */
+function currentView (app: CorpusApp, detail: DetailPanel): ViewLink {
+  const opened = detail.opened()
+  return {
+    run: state.run,
+    tab: app.tab,
+    insight: app.insightTab,
+    settings: app.settingsTab,
+    dataset: opened.dataset,
+    detail: opened.tab,
+    level: opened.level
+  }
+}
+
+/** Keep the address bar on the view shown, so a reload or a copied address reopens it. */
+function syncAddress (app: CorpusApp, detail: DetailPanel) {
+  // A link being opened owns the address until its view is applied.
+  if (!state.run || pendingView) return
+  const address = viewLinkUrl(window.location.href, currentView(app, detail))
+  if (address !== window.location.href) history.replaceState(null, '', address)
 }
 
 async function refresh (app: CorpusApp, detail: DetailPanel, settings: SettingsPanel, visualizations: VisualizationPanel, scores: ScoresPanel) {
@@ -386,7 +451,6 @@ async function refresh (app: CorpusApp, detail: DetailPanel, settings: SettingsP
   window.clearTimeout(refreshTimer)
   try {
     const catalog = await readCatalog()
-    state.storeRoot = catalog.store_root ?? ''
     const paths = catalog.runs ?? []
     const candidates = await Promise.all(paths.map(async path => ({
       path, manifest: await readStore<RunManifest>(path),
@@ -407,6 +471,7 @@ async function refresh (app: CorpusApp, detail: DetailPanel, settings: SettingsP
     } else if (state.run) {
       state.run = ''
       state.manifest = null
+      state.operationStatus = ''
       await selectionRender.catch(() => {})
       state.rows = []
       app.datasets = []
@@ -427,22 +492,27 @@ async function refresh (app: CorpusApp, detail: DetailPanel, settings: SettingsP
       host(app, 'datasets').replaceChildren()
       host(app, 'scheduler-log').textContent = ''
       updateSummary(app, 'Waiting for a run', 0, {}, [])
-      await visualizations.render(chartViews([]))
+      await visualizations.render(chartViews([]), [])
       await scores.render('', [], new Map(), [])
       renderOdditiesSummary(host(app, 'oddities'), null)
       renderSearchSettings(host(app, 'search-settings'), null)
     }
     await applyPendingView(app, detail)
+    syncAddress(app, detail)
     app.error = ''
+    failures = 0
   } catch (error) {
     app.error = String(error)
+    failures += 1
   } finally {
     refreshing = false
     if (refreshPending) {
       refreshPending = false
       void refresh(app, detail, settings, visualizations, scores)
-    } else {
-      refreshTimer = window.setTimeout(() => { void refresh(app, detail, settings, visualizations, scores) }, 2000)
+    } else if (state.operationStatus === 'running' || failures > 0) {
+      // Only a running corpus changes its files; a finished or published run is read once.
+      const delay = Math.min(2000 * 2 ** Math.max(failures - 1, 0), 60000)
+      refreshTimer = window.setTimeout(() => { void refresh(app, detail, settings, visualizations, scores) }, delay)
     }
   }
 }
@@ -455,7 +525,9 @@ async function main () {
     host(app, 'visualization-tabs'),
     host(app, 'visualization-chart-panel')
   )
-  const comparison = createScoresPanel(host(app, 'scores'), readProteobenchReferences)
+  // Score comparison reuses the references the run's labels were read from.
+  const comparison = createScoresPanel(host(app, 'scores'), context =>
+    context === state.run && state.references ? Promise.resolve(state.references) : readProteobenchReferences(context))
   const ionScores = createProteobenchScoresPanel(host(app, 'proteobench-scores'))
   // Both ProteoBench tabs show the same rows and score summaries; each draws only while visible.
   const scores: ScoresPanel = {
@@ -472,30 +544,26 @@ async function main () {
       ionScores.resize()
     }
   }
-  const detail = createDetailPanel(app, readRepresentation, () => state.run)
+  const detail: DetailPanel = createDetailPanel(
+    app, readRepresentation, () => state.run, () => state.manifest?.data_root ?? '',
+    () => { syncAddress(app, detail) }
+  )
   const settings = createSettingsPanel(app)
-  // A link's fragment is read once and then cleared, so the address bar never shows a stale view.
+  loadSiteLinks().then(links => { app.links = links }, error => { app.linksError = String(error) })
+  // The fragment names the view; syncAddress keeps it current as the reader moves.
   const followLink = () => {
     pendingView = parsedViewLink(window.location.hash)
-    if (!pendingView) return
-    state.requested = `${pendingView.run}/run.json`
-    history.replaceState(null, '', window.location.pathname + window.location.search)
+    if (pendingView) state.requested = `${pendingView.run}/run.json`
   }
   followLink()
   window.addEventListener('hashchange', () => {
     followLink()
     void refresh(app, detail, settings, visualizations, scores)
   })
+  // A finished run is not polled; coming back to the page reads it again, as it may have been rerun.
+  window.addEventListener('focus', () => { void refresh(app, detail, settings, visualizations, scores) })
   app.addEventListener('share-view', () => {
-    const opened = detail.opened()
-    const link = viewLinkUrl(window.location.href, {
-      run: state.run,
-      tab: app.tab,
-      insight: app.insightTab,
-      settings: app.settingsTab,
-      dataset: opened.dataset,
-      detail: opened.tab
-    })
+    const link = viewLinkUrl(window.location.href, currentView(app, detail))
     app.shareLink = link
     app.shareNote = 'Select the link and copy it.'
     if (window.isSecureContext && navigator.clipboard) {
@@ -513,25 +581,29 @@ async function main () {
     void renderSelection(app, detail, visualizations, scores).catch(error => { app.error = String(error) })
   })
   app.addEventListener('tab-change', async () => {
+    syncAddress(app, detail)
     await app.updateComplete
     window.requestAnimationFrame(() => {
       window.scrollTo({ top: 0 })
       if (state.table) state.table.redraw(true)
       settings.redraw()
-      if (app.tab === 'insights' && app.insightTab === 'visualizations') visualizations.resize()
+      if (app.tab === 'insights' && app.insightTab === 'visualizations') void visualizations.activate()
       if (app.tab === 'insights' && proteobenchTab(app)) void scores.activate()
     })
   })
-  app.addEventListener('insight-tab-change', () => {
+  app.addEventListener('insight-tab-change', async () => {
+    syncAddress(app, detail)
     if (app.insightTab === 'log') void renderSchedulerLog(app)
+    await app.updateComplete
     window.requestAnimationFrame(() => {
       if (state.table) state.table.redraw(true)
       settings.redraw()
-      if (app.insightTab === 'visualizations') visualizations.resize()
+      if (app.tab === 'insights' && app.insightTab === 'visualizations') void visualizations.activate()
       if (proteobenchTab(app)) void scores.activate()
     })
   })
   app.addEventListener('settings-tab-change', () => {
+    syncAddress(app, detail)
     window.requestAnimationFrame(() => {
       settings.redraw()
     })

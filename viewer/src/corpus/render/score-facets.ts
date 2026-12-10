@@ -1,11 +1,7 @@
 import type { Layout } from '../../shared/plotly.js'
 import type { PlotTrace } from './scale.js'
 import type { IonScorePoint, ScorePoint } from '../scores.js'
-
-export const SCORE_COLORS = [
-  '#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd', '#8c564b',
-  '#e377c2', '#7f7f7f', '#bcbd22', '#17becf', '#393b79', '#637939', '#8c6d31', '#843c39'
-]
+import { softwareColor, softwareColors } from './software-colors.js'
 
 export type ScorePlotMode = 'scatter' | 'ma'
 
@@ -29,14 +25,15 @@ export function scoreFacetFigure (points: ScorePoint[], software: string[], mode
     line: { color: '#687482', width: 1.5, dash: 'dash' },
     hoverinfo: 'skip'
   }]
-  for (const [index, name] of software.entries()) {
+  const colors = softwareColors(software)
+  for (const name of software) {
     const selected = points.filter(point => point.software === name)
     if (!selected.length) continue
     traces.push({
       type: 'scatter', mode: 'markers', name, showlegend: false,
       x: selected.map(point => mode === 'ma' ? mean(point) : point.reference),
       y: selected.map(point => mode === 'ma' ? point.delta : point.apb),
-      marker: { size: 7, opacity: 0.75, color: SCORE_COLORS[index % SCORE_COLORS.length] },
+      marker: { size: 7, opacity: 0.75, color: softwareColor(colors, name) },
       text: selected.map(point => point.submission || point.input),
       customdata: selected.map(point => [point.module, point.quantity, point.sliceLabel, point.delta, point.input, point.level, point.reference, point.apb, mean(point)]),
       hovertemplate: '<b>%{text}</b><br>software=%{fullData.name}<br>module=%{customdata[0]}' +
@@ -62,14 +59,15 @@ export function scoreFacetFigure (points: ScorePoint[], software: string[], mode
 /** The features scored at the selected cutoff against one APB score, coloured by software. */
 export function ionScoreFigure (points: IonScorePoint[], software: string[]): { traces: PlotTrace[]; layout: Partial<Layout> } {
   const traces: PlotTrace[] = []
-  for (const [index, name] of software.entries()) {
+  const colors = softwareColors(software)
+  for (const name of software) {
     const selected = points.filter(point => point.software === name)
     if (!selected.length) continue
     traces.push({
       type: 'scatter', mode: 'markers', name, showlegend: false,
       x: selected.map(point => point.score),
       y: selected.map(point => point.features),
-      marker: { size: 7, opacity: 0.75, color: SCORE_COLORS[index % SCORE_COLORS.length] },
+      marker: { size: 7, opacity: 0.75, color: softwareColor(colors, name) },
       text: selected.map(point => point.input),
       customdata: selected.map(point => [point.module, point.level, point.quantity, point.sliceLabel]),
       hovertemplate: '<b>%{text}</b><br>software=%{fullData.name}<br>module=%{customdata[0]}' +

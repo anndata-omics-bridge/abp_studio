@@ -5,15 +5,17 @@ import type { CorpusApp } from '../shell/corpus-app.js'
 export interface ExecutionSettings { schema_version: 2; corpus: string }
 export interface SettingsRun {
   directory: string
-  storeRoot: string
   manifest: RunManifest
   config: ExecutionSettings
   corpus: CsvRows
+  /** The corpus file's whole inventory, as the run froze it. */
+  inventory: CsvRows
   inputMetadata: CsvRows
   workflowRows: CsvRows
 }
 
-import { emptyCsv, fileUrl, readStore, sourceUrl } from '../lib/fetch.js'
+import { fileUrl, readStore, sourceUrl } from '../lib/fetch.js'
+import { displayPaths } from '../paths.js'
 import { renderJson } from '../render/dom.js'
 import { fileLink } from '../../shared/file-links.js'
 import { mountTable } from '../render/tabulator.js'
@@ -81,23 +83,21 @@ export function createSettingsPanel (app: CorpusApp) {
     tables.push(table)
   }
 
-  async function renderRun ({ directory, storeRoot, manifest, config, corpus, inputMetadata, workflowRows }: SettingsRun) {
+  async function renderRun ({ directory, manifest, config, corpus, inventory, inputMetadata, workflowRows }: SettingsRun) {
     destroy()
-    renderJson(host('manifest'), config)
+    // Recorded paths are where the run executed; the linked files keep them as written.
+    const roots = { run: directory, dataRoot: manifest.data_root }
+    renderJson(host('manifest'), displayPaths(config, roots))
     renderJson(host('run-manifest'), {
       run_id: manifest.run_id,
       created_at: manifest.created_at,
-      artifacts_directory: `${storeRoot}/${directory}/artifacts`,
-      tools: manifest.tools ?? null,
+      artifacts_directory: 'artifacts',
+      tools: manifest.tools ? displayPaths(manifest.tools, roots) : null,
       tool_versions: manifest.tool_versions ?? null,
-      corpus_snapshot: `${directory}/${manifest.source_corpus}`,
-      selected_corpus_snapshot: `${directory}/${manifest.corpus}`,
-      workflow_table_snapshot: manifest.workflow_table
-        ? `${directory}/${manifest.workflow_table}`
-        : null,
-      input_metadata_snapshot: manifest.input_metadata
-        ? `${directory}/${manifest.input_metadata}`
-        : null
+      corpus_snapshot: manifest.source_corpus,
+      selected_corpus_snapshot: manifest.corpus,
+      workflow_table_snapshot: manifest.workflow_table ?? null,
+      input_metadata_snapshot: manifest.input_metadata ?? null
     })
     renderLinks(host('execution-settings-links'), directory, [manifest.execution_settings])
     renderLinks(host('saved-run-links'), directory, ['run.json'])
@@ -105,7 +105,6 @@ export function createSettingsPanel (app: CorpusApp) {
     renderLinks(host('input-metadata-links'), directory, [manifest.input_metadata])
     renderLinks(host('workflow-input-links'), directory, [manifest.workflow_table])
     renderLinks(host('workflow-source-links'), directory, [manifest.workflow_source])
-    const inventory = await readStore(`${directory}/${manifest.source_corpus}`, 'csv') ?? emptyCsv()
     host('corpus-title').textContent = `Corpus: ${config.corpus.split('/').at(-1)}`
     host('corpus-description').textContent =
       `${inventory.length} inventory entries · ${corpus.length} selected for this run. ` +

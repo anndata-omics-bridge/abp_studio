@@ -164,7 +164,7 @@ test('score panel reads references lazily, defaults to cutoff 1 after an empty l
     IntersectionObserver: class { observe () {} unobserve () {} disconnect () {} },
     Plotly: { purge () {}, react () {}, Plots: { resize () {} } }, PLOT_CONFIG: {},
     compareScores, referenceScores, scoreQuantities: (_rows, files) => [...files.values()].flatMap(file => file?.scores ?? []),
-    SCORE_COLORS: ['blue'], scoreFacetFigure,
+    softwareColors: names => new Map([...names].map(name => [name, 'blue'])), softwareColor: (colors, name) => colors.get(name), scoreFacetFigure,
     node (tag, text, className = '') { const element = new Element(tag); element.textContent = text; element.className = className; return element },
     artifactStorePath: (_directory, _output, path) => path, fileUrl: path => path,
     sourceUrl: path => `fixtures/${path}`,
