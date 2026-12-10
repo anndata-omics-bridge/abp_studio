@@ -26,7 +26,7 @@ uv run studio-host deploy
 ```
 
 - Builds the image from the workspace and loads it on the host over SSH: about 5 GB, a few minutes
-- Writes the viewer, corpus files, workflow tables and settings into `STUDIO_HOST_ROOT`
+- Writes the corpus viewer, the fixture viewer, corpus files, workflow tables and settings into `STUDIO_HOST_ROOT`
 - Tags the new image `apb-studio:current` and removes older Studio images on both machines
 - The image is never pushed to a registry, so private sibling packages stay private
 
@@ -53,17 +53,19 @@ uv run studio-host exec corpus configure
 
 ## The host folder
 
-`STUDIO_HOST_ROOT` holds everything, in the workspace's layout. To publish, serve three of its folders with directory listings, in the layout of [Publish viewers and runs](publishing.md):
+`STUDIO_HOST_ROOT` holds everything, in the workspace's layout. To publish, serve its folders with directory listings, in the layout of [Publish viewers and runs](publishing.md):
 
 | Folder | Content | Serve at |
 | --- | --- | --- |
 | `viewer/` | Corpus viewer | `/` |
 | `apb_outputs/corpus/` | Runs and their index | `/data/` |
-| `test_data_download/` | Fixture store | `/fixtures/` |
-| `corpuses/`, `workflow_tables/` | Copied from the image at deploy | not served |
+| `test_data_download/` | Fixture store | `/fixtures/` and `/fixture-viewer/data/` |
+| `fixture_viewer/` | Fixture viewer, with `proteobench.toml` and `zenodo.toml` in its `config/` | `/fixture-viewer/` |
+| `corpuses/` | Copied from the image at deploy | `/fixture-viewer/config/corpuses/` |
+| `workflow_tables/` | Copied from the image at deploy | not served |
 | `config/` | Studio settings for the container | not served |
 
-Hide `.snakemake` and `run.lock` under `/data/`; they are scheduler state.
+Hide `.snakemake` and `run.lock` under `/data/`; they are scheduler state. The fixture viewer reads the same store as `/fixtures/`, under its own `data/`.
 
 ## Check a run
 

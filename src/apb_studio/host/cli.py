@@ -3,9 +3,10 @@
 The host is configured outside Studio: ``STUDIO_HOST`` is its SSH destination (``user@host``
 or an SSH alias) and ``STUDIO_HOST_ROOT`` the folder there that holds everything, in the
 workspace's layout: ``test_data_download/`` (the fixture store), ``apb_outputs/`` (runs),
-``corpuses/``, ``workflow_tables/``, ``viewer/`` and ``config/``. A file server serves
-``viewer/``, ``apb_outputs/`` and the store where they are written. Each deploy replaces the
-viewer, corpus files and workflow tables and removes the previous image, here and on the host.
+``corpuses/``, ``workflow_tables/``, ``viewer/``, ``fixture_viewer/`` and ``config/``. A file
+server serves ``viewer/``, ``fixture_viewer/``, ``apb_outputs/``, ``corpuses/`` and the store
+where they are written. Each deploy replaces both viewers, corpus files and workflow tables and
+removes the previous image, here and on the host.
 """
 
 from __future__ import annotations
@@ -23,7 +24,10 @@ from cyclopts import App, Parameter
 from loguru import logger
 
 from apb_studio.corpus.cli import VIEWER_WEB_ROOT
+from apb_studio.fixture_viewer.server import WEB_ROOT as FIXTURE_VIEWER_WEB_ROOT
+from apb_studio.proteobench_config import PACKAGED as PROTEOBENCH_CONFIG
 from apb_studio.settings import StudioSettings, save_settings
+from apb_studio.zenodo_fixtures import PACKAGED as ZENODO_CONFIG
 
 IMAGE = "apb-studio"
 CURRENT = f"{IMAGE}:current"
@@ -175,13 +179,19 @@ def stage() -> None:
 
 @app.command
 def install() -> None:
-    """Inside the image: write viewer, corpus files, workflow tables and settings to the host.
+    """Inside the image: write viewers, corpus files, workflow tables and settings to the host.
 
+    The fixture viewer gets the acquisition TOMLs it links under its own ``config/``; a file
+    server adds the store as its ``data/`` and ``corpuses/`` as its ``config/corpuses/``.
     Replaces what an earlier deploy wrote there; runs and fixtures are left alone.
     """
-    for name in ("viewer", "corpuses", "workflow_tables"):
+    for name in ("viewer", "fixture_viewer", "corpuses", "workflow_tables"):
         shutil.rmtree(CONTAINER_ROOT / name, ignore_errors=True)
     shutil.copytree(VIEWER_WEB_ROOT, CONTAINER_ROOT / "viewer")
+    shutil.copytree(FIXTURE_VIEWER_WEB_ROOT, CONTAINER_ROOT / "fixture_viewer")
+    (CONTAINER_ROOT / "fixture_viewer" / "config").mkdir()
+    for path in (PROTEOBENCH_CONFIG, ZENODO_CONFIG):
+        shutil.copy2(path, CONTAINER_ROOT / "fixture_viewer" / "config" / path.name)
     shutil.copytree(SOURCE / "corpuses", CONTAINER_ROOT / "corpuses")
     shutil.copytree(SOURCE / "workflow_tables", CONTAINER_ROOT / "workflow_tables")
     for name in ("test_data_download", "apb_outputs"):
@@ -194,7 +204,7 @@ def install() -> None:
         CONTAINER_ROOT / "config" / "apb-studio" / "settings.json",
     )
     logger.info(
-        "Installed viewer, corpus files, workflow tables and settings in {}", CONTAINER_ROOT
+        "Installed viewers, corpus files, workflow tables and settings in {}", CONTAINER_ROOT
     )
 
 

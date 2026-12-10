@@ -45,18 +45,31 @@ def test_install_replaces_deployed_files_and_keeps_runs_and_fixtures(
     viewer = tmp_path / "web"
     viewer.mkdir()
     (viewer / "index.html").write_text("<html></html>")
+    fixture_viewer = tmp_path / "fixture_web"
+    fixture_viewer.mkdir()
+    (fixture_viewer / "index.html").write_text("<html></html>")
     root = tmp_path / "data"
-    (root / "viewer").mkdir(parents=True)
-    (root / "viewer" / "stale.js").write_text("")
+    for name in ("viewer", "fixture_viewer"):
+        (root / name).mkdir(parents=True)
+        (root / name / "stale.js").write_text("")
     (root / "apb_outputs").mkdir()
     (root / "apb_outputs" / "index.json").write_text("{}")
     monkeypatch.setattr(cli, "CONTAINER_ROOT", root)
     monkeypatch.setattr(cli, "SOURCE", source)
     monkeypatch.setattr(cli, "VIEWER_WEB_ROOT", viewer)
+    monkeypatch.setattr(cli, "FIXTURE_VIEWER_WEB_ROOT", fixture_viewer)
 
     cli.install()
 
     assert sorted(path.name for path in (root / "viewer").iterdir()) == ["index.html"]
+    assert sorted(path.name for path in (root / "fixture_viewer").iterdir()) == [
+        "config",
+        "index.html",
+    ]
+    assert sorted(path.name for path in (root / "fixture_viewer" / "config").iterdir()) == [
+        "proteobench.toml",
+        "zenodo.toml",
+    ]
     assert (root / "corpuses" / "new.csv").is_file()
     assert (root / "workflow_tables" / "new.csv").is_file()
     assert (root / "apb_outputs" / "index.json").read_text() == "{}"
