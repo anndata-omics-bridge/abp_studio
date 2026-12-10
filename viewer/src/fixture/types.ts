@@ -12,8 +12,6 @@ export interface StoreIndex {
   zenodoRecords?: Record<string, string>
 }
 
-export interface SiteLink { label: string; href: string }
-
 export interface SubmissionSummary {
   input_file?: string
   size_bytes?: number

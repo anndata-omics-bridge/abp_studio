@@ -1,6 +1,6 @@
 import './app.css'
 import { fetchCsv, fetchJson, fetchText } from './lib/fetch.js'
-import { joinSubmissions, markedDownloaded, parseSite, parseStoreIndex, parseSubmissionJson, parseSummary, storageRows, summaryPath, zenodoDatasets } from './lib/store.js'
+import { joinSubmissions, markedDownloaded, parseStoreIndex, parseSubmissionJson, parseSummary, storageRows, summaryPath, zenodoDatasets } from './lib/store.js'
 import { DOWNLOADED } from './lib/status.js'
 import { catalogView } from './panels/catalog.js'
 import { detailViews } from './panels/detail.js'
@@ -13,6 +13,7 @@ import { mountView } from './render/index.js'
 import type { FixtureApp } from './shell/fixture-app.js'
 import './shell/fixture-app.js'
 import '../shared/attribution.js'
+import { loadSiteLinks } from '../shared/site.js'
 import type { CountRow, CsvRow, MountedView, StoreIndex, Submission, SubmissionSummary, TableEvents, View } from './types.js'
 
 // Read the catalogue and persisted acquisition evidence once on load. Regrouping
@@ -147,7 +148,7 @@ async function main (): Promise<void> {
     })
   })
   try {
-    app.links = parseSite(await fetchJson(new URL('site.json', document.baseURI).href))
+    app.links = await loadSiteLinks()
     const index = parseStoreIndex(await fetchJson(dataUrl('index.json')))
     await refresh(app, index)
   } catch (error) {

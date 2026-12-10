@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { formatBytes, joinSubmissions, markedDownloaded, parseSite, parseStoreIndex, parseSubmissionJson, parseSummary, storageRows, summaryPath, zenodoDatasets } from '../../viewer/src/fixture/lib/store.ts'
+import { formatBytes, joinSubmissions, markedDownloaded, parseStoreIndex, parseSubmissionJson, parseSummary, storageRows, summaryPath, zenodoDatasets } from '../../viewer/src/fixture/lib/store.ts'
 
 const CATALOG = [
   {
@@ -183,15 +183,6 @@ test('each FASTA gets its own storage row, so no name is cut off', () => {
   const rows = storageRows({ fasta: ['a.fasta', 'b.fasta'] })
   assert.deepEqual(rows.filter(row => row.key === 'FASTA file').map(row => row.value), ['a.fasta', 'b.fasta'])
 })
-
-test('site links are optional and limited to relative or web addresses', () => {
-  assert.deepEqual(parseSite(null), [], 'a viewer served on its own has no site links')
-  assert.deepEqual(parseSite({ links: [{ label: 'ProteoBridge', href: '../../' }] }), [{ label: 'ProteoBridge', href: '../../' }])
-  assert.throws(() => parseSite({ links: [{ label: 'x', href: 'javascript:alert(1)' }] }), /relative or http\(s\) URL/)
-  assert.throws(() => parseSite({ links: [{ label: 'x' }] }), /label and href are required/)
-  assert.throws(() => parseSite({}), /links: expected an array/)
-})
-
 
 test('persisted store JSON is checked at the viewer boundary', () => {
   const index = parseStoreIndex({

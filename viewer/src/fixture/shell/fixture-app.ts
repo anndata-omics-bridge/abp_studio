@@ -1,6 +1,7 @@
 import { LitElement, html } from '../../shared/lit.js'
 import type { TemplateResult } from '../../shared/lit.js'
-import type { Group, GroupField, SiteLink } from '../types.js'
+import type { SiteLink } from '../../shared/site.js'
+import type { Group, GroupField } from '../types.js'
 
 const TABS = [
   ['catalog', 'Submissions'],
@@ -53,7 +54,7 @@ export class FixtureApp extends LitElement {
   render (): TemplateResult {
     return html`
       <header class="masthead">
-        <h1>APB Fixture Viewer</h1>
+        <h1>apb-studio fixtures</h1>
         <span class="status ${this.error ? 'error' : ''}">${this.error || this.status}</span>
       </header>
       <p class="lead">

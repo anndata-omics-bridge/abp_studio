@@ -1,4 +1,4 @@
-import type { CsvRow, Fact, FixtureFile, SiteLink, StoreIndex, Submission, SubmissionSummary, ZenodoDataset } from '../types.js'
+import type { CsvRow, Fact, FixtureFile, StoreIndex, Submission, SubmissionSummary, ZenodoDataset } from '../types.js'
 import { DOWNLOADED } from './status.js'
 
 // JSON contracts are checked once where files enter the viewer. Panels receive
@@ -69,24 +69,6 @@ export function parseStoreIndex (value: unknown): StoreIndex | null {
     }))
   }
   return index
-}
-
-// Links a published site puts beside the viewer, such as back to its landing page. A
-// viewer served on its own has none.
-export function parseSite (value: unknown): SiteLink[] {
-  if (value === null) return []
-  const links = record(value, 'site.json').links
-  if (!Array.isArray(links)) throw new TypeError('site.json links: expected an array')
-  return links.map((value: unknown) => {
-    const link = record(value, 'link')
-    const label = optionalString(link.label, 'link.label')
-    const href = optionalString(link.href, 'link.href')
-    if (!label || !href) throw new TypeError('link: label and href are required')
-    if (!['http:', 'https:'].includes(new URL(href, 'https://site.invalid/').protocol)) {
-      throw new TypeError(`link ${href}: expected a relative or http(s) URL`)
-    }
-    return { label, href }
-  })
 }
 
 export function parseSummary (value: unknown): SubmissionSummary | null {
