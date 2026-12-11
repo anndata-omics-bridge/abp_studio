@@ -22,8 +22,8 @@ Enable directory listings so Parquet results and folder inputs can be browsed. S
 
 ## FGCZ corpus viewer
 
-For a full refresh, `caffeinate -dimsu fish scripts/staging_35.fish` runs the staging combinations from the Studio checkout, publishes them, and uploads the viewer, runs and fixtures. The script requires `apb_publish_output` and `apb_publish_site` to be absent. The upload replaces the previous site and sets file permissions for Apache. See the [full staging script](https://github.com/anndata-omics-bridge/abp_studio/blob/main/scripts/staging_35.fish).
+For a full refresh, `caffeinate -dimsu fish scripts/staging_35.fish` runs the staging combinations from the Studio checkout, publishes them, and uploads the viewer, runs and fixtures. The script requires `apb_publish_output` and `apb_publish_site` to be absent. The upload replaces the previous site and sets file permissions for Apache. See the [full staging script](https://github.com/anndata-omics-bridge/apb-studio/blob/main/scripts/staging_35.fish).
 
-For a viewer update compatible with the existing run files, `fish scripts/staging_35_viewer.fish` rebuilds and replaces the viewer assets. See the [viewer staging script](https://github.com/anndata-omics-bridge/abp_studio/blob/main/scripts/staging_35_viewer.fish).
+For a viewer update compatible with the existing run files, `fish scripts/staging_35_viewer.fish` rebuilds and replaces the viewer assets. See the [viewer staging script](https://github.com/anndata-omics-bridge/apb-studio/blob/main/scripts/staging_35_viewer.fish).
 
 After an upload, verify that the viewer opens a run and its linked files at the [public FGCZ site](https://fgcz-ms.uzh.ch/public/apb-studio/).

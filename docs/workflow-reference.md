@@ -35,7 +35,7 @@ The staging script runs the following combinations. Its pMultiQC run uses the re
 
 Run `uv run corpus workflows` for the full list of packaged workflows. It includes the three-call `proteobench` and general `aggregate` workflows.
 
-The `problems` corpus collects submissions with known failures or questionable conversions. See the [dataset notes](https://github.com/anndata-omics-bridge/abp_studio/blob/main/corpuses/problems.md).
+The `problems` corpus collects submissions with known failures or questionable conversions. See the [dataset notes](https://github.com/anndata-omics-bridge/apb-studio/blob/main/corpuses/problems.md).
 
 APB Parquet outputs are directories. Export workflows choose H5AD or H5MU to suit the target tool. `export_msmu` uses the module FASTA from the ProteoBench resource table so the export includes its contaminant flags. For a module absent from the table, the export carries the vendor's flags.
 

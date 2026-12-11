@@ -11,7 +11,7 @@ git clone https://github.com/anndata-omics-bridge/apb-fasta.git
 git clone https://github.com/anndata-omics-bridge/apb-proteobench.git
 git clone https://github.com/anndata-omics-bridge/protein-fasta.git protein_fasta
 git clone https://github.com/anndata-omics-bridge/prozor.git
-git clone https://github.com/anndata-omics-bridge/abp_studio.git apb_studio
+git clone https://github.com/anndata-omics-bridge/apb-studio.git apb_studio
 cd apb_studio
 uv sync --frozen --extra dev --group docs
 ```

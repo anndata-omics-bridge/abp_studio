@@ -39,7 +39,7 @@ For local catalog data, build the bundle with `make bundle` in apb-catalog. For 
 
 ## Documentation
 
-Run `make docs` for a strict build or `make docs-serve` for a local preview. GitHub Actions builds and publishes the documentation on pushes to `main`. See the [public Studio documentation](https://anndata-omics-bridge.github.io/abp_studio/).
+Run `make docs` for a strict build or `make docs-serve` for a local preview. GitHub Actions builds and publishes the documentation on pushes to `main`. See the [public Studio documentation](https://anndata-omics-bridge.github.io/apb-studio/).
 
 When a diagram changes, regenerate its SVG from the PlantUML source. The docs build reads the SVGs directly.
 
