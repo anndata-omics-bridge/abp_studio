@@ -7,12 +7,11 @@ export type Row = Record<string, Value>
 /** A table as stored or projected: its columns in order and its rows. */
 export interface Table { columns: string[]; rows: Row[] }
 
-/** One column of a stored table and what it holds, as datapackage.json describes it. */
-/** One column of a stored table; `mark` says whether it is the primary key, `[PK]`, part of
- * it, `[K]`, or part of a foreign key, `[FK]`. */
+/** One column of a stored table and what it holds, as schema.sql describes it; `mark` says
+ * whether it is the primary key, `[PK]`, or part of it, `[K]`. */
 export interface Field { name: string; description: string; mark?: string }
 
-/** One stored table of the bundle, as datapackage.json declares it. */
+/** One stored table of the bundle, as schema.sql declares it. */
 export interface Resource { name: string; path: string; description: string; fields: Field[] }
 
 export interface Column { field: string; title: string; tooltip: string; filter: 'list' | 'input' }

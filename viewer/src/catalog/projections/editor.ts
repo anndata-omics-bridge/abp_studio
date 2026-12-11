@@ -1,55 +1,39 @@
 // The catalog editor, a demo: the stored tables held as editable rows of text, checked against the
-// keys and constraints datapackage.json declares, and written back as CSV files in a zip. Pure: no DOM.
+// primary keys and NOT NULL columns schema.sql declares, and written back as CSV files in a zip;
+// apb-catalog's loader checks everything else. Pure: no DOM.
 
 import type { TableState } from '../types.js'
-import { keyMarks } from './tables.js'
+import { keyMarks, parseSchemaSql } from './tables.js'
 
 export type Cells = Record<string, string>
 
 /** One row being edited; `id` stays the same while its cells change. */
 export interface DraftRow { id: number; cells: Cells }
 
-/** A foreign key: the row's `fields` must name a row of `resource` with those `reference` values. */
-export interface ForeignKey { fields: string[]; resource: string; reference: string[] }
-
-/** One stored table's shape, as datapackage.json declares it. */
+/** One stored table's shape, as schema.sql declares it. */
 export interface Schema {
   name: string
   path: string
   columns: string[]
   primaryKey: string[]
-  foreignKeys: ForeignKey[]
-  /** Columns of type boolean, edited as true or false. */
-  booleans: string[]
-  /** Columns with a pattern constraint, which every value must match. */
-  patterns: Record<string, string>
-  /** Columns datapackage.json marks required: a row must fill them. */
+  /** Columns schema.sql marks NOT NULL: a row must fill them. */
   required: string[]
-  /** Columns datapackage.json marks unique: no two rows share a value. */
-  unique: string[]
-  /** Columns of the primary key or a foreign key. */
-  keys: string[]
-  /** Each key column's mark, as the stored tables show it: `[PK]`, `[K]`, `[FK]`. */
+  /** Each primary-key column's mark, as the stored tables show it: `[PK]`, `[K]`. */
   marks: Record<string, string>
   /** What each column holds. */
   descriptions: Record<string, string>
 }
 
-/** Something a cell lacks or breaks. `broken`: a repeated primary key, a foreign key no row
- * answers, a broken pattern, or an empty required key or patterned cell; the tables would not
- * load. `incomplete`: an empty required cell that describes; they load, but say too little.
- * `resolvable`: a foreign key whose missing row the editor can add. */
-export interface Problem { table: string; id: number; column: string; message: string; level: 'broken' | 'incomplete'; resolvable: boolean }
+/** Something a cell lacks or breaks. `broken`: a repeated primary key or an empty primary-key
+ * cell; the tables would not load. `incomplete`: an empty required cell that describes, or a basis
+ * not yet saying what the value means; they load, but say too little. */
+export interface Problem { table: string; id: number; column: string; message: string; level: 'broken' | 'incomplete' }
 
 /** A file of a saved zip. */
 export interface DraftFile { name: string; text: string }
 
 /** The tables written from APB2's rules, shown but never edited. */
 export const READ_ONLY = ['versions']
-
-/** Columns each table fills itself: a catalog.csv row repeats its term's kind, PSI-MS terms and
- * whether the term fixes the row's qualifier value, so the editor takes them from terms.csv. */
-export const DERIVED: Record<string, string[]> = { catalog: ['kind', 'fixed', 'cv_accession'] }
 
 /** The columns one APB2 rule level writes, from the rules bundle's levels.json, and for each
  * name, as `<layer or table>/<column>`, the vendor column it is read from and the rule's note on it. */
@@ -105,22 +89,12 @@ export function basisStart (detail: { source: string; note: string }): string {
   return text === '' ? '' : `${text}:`
 }
 
-/** A row every row of one table needs in another, as apb-catalog's loader requires: the target
- * row shares the `columns`, holds `match`, and is added with `fill`. */
-interface Needed { table: string; target: string; columns: string[]; match: Cells; fill: Cells; message: string }
-
-const UNKNOWN_DEFINITION = 'The reviewer could not establish this.'
-
-// A qualifier with values defines the value `unknown`, which a reviewer gives where the evidence
-// does not establish one; a qualifier declared alone is being planned and needs none. Kinds have
-// no `unknown`: a field whose meaning is not established is not cataloged.
-const NEEDED: Needed[] = [
-  { table: 'qualifiers', target: 'qualifier_values', columns: ['set', 'qualifier'], match: { value: 'unknown' }, fill: { definition: UNKNOWN_DEFINITION }, message: 'this qualifier has values, none of them unknown; a qualifier with values defines it' }
-]
-
-// A location is `<level>/<slot>`; `*` is every level, which app and annotation entries use.
+// A location is `<level>/<slot>`; `*` is every level, which app and annotation fields use.
 const LEVELS = ['protein', 'peptide', 'peptidoform', 'peptidoform_ion', 'peptidoform_fragment', '*']
 const ATTRIBUTES = ['layers', 'var', 'obs', 'varm']
+
+// How strongly a set's consumers need a key at a location.
+const REQUIREMENTS = ['required', 'recommended', 'optional']
 
 function isRecord (value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -131,58 +105,17 @@ function names (value: unknown): string[] {
   return Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string') : []
 }
 
-/** Every stored table's shape. A table with a `set` column also refers to `sets.csv` by it, which
- * every table assumes and only some declare. */
-export function parseSchemas (datapackage: unknown): Schema[] {
-  const resources = isRecord(datapackage) && Array.isArray(datapackage.resources) ? datapackage.resources : []
-  return resources.filter(isRecord).map((resource) => {
-    const schema = isRecord(resource.schema) ? resource.schema : {}
-    const fields = (Array.isArray(schema.fields) ? schema.fields : []).filter(isRecord)
-    const name = String(resource.name)
-    const columns = fields.map(field => String(field.name))
-    const foreignKeys: ForeignKey[] = (Array.isArray(schema.foreignKeys) ? schema.foreignKeys : [])
-      .filter(isRecord)
-      .map(key => {
-        const reference = isRecord(key.reference) ? key.reference : {}
-        return { fields: names(key.fields), resource: String(reference.resource), reference: names(reference.fields) }
-      })
-    const setsTable = resources.some(other => isRecord(other) && other.name === 'sets')
-    if (setsTable && name !== 'sets' && columns.includes('set') && !foreignKeys.some(key => key.resource === 'sets')) {
-      foreignKeys.push({ fields: ['set'], resource: 'sets', reference: ['set'] })
-    }
-    const patterns: Record<string, string> = {}
-    const required: string[] = []
-    const unique: string[] = []
-    for (const field of fields) {
-      const constraints = isRecord(field.constraints) ? field.constraints : {}
-      if (typeof constraints.pattern === 'string') patterns[String(field.name)] = constraints.pattern
-      if (constraints.required === true) required.push(String(field.name))
-      if (constraints.unique === true) unique.push(String(field.name))
-    }
-    const primaryKey = names(schema.primaryKey)
-    return {
-      name,
-      path: String(resource.path),
-      columns,
-      primaryKey,
-      foreignKeys,
-      booleans: fields.filter(field => field.type === 'boolean').map(field => String(field.name)),
-      patterns,
-      required,
-      unique,
-      keys: [...new Set([...primaryKey, ...foreignKeys.flatMap(key => key.fields)])],
-      marks: Object.fromEntries(keyMarks(schema)),
-      descriptions: Object.fromEntries(fields.map(field => [String(field.name), typeof field.description === 'string' ? field.description : '']))
-    }
-  })
-}
-
-/** The values a pattern such as `^(required|recommended|optional)?$` lists; null for any other.
- * An empty cell, which `?` admits, is cleared rather than chosen. */
-function patternChoices (pattern: string): string[] | null {
-  const match = /^\^\(([\w|]+)\)(\?)?\$$/.exec(pattern)
-  if (!match) return null
-  return (match[1] ?? '').split('|')
+/** Every stored table's shape, from schema.sql. */
+export function parseSchemas (sql: string): Schema[] {
+  return parseSchemaSql(sql).map(({ name, columns, primaryKey }) => ({
+    name,
+    path: `${name}.csv`,
+    columns: columns.map(column => column.name),
+    primaryKey,
+    required: columns.filter(column => column.required).map(column => column.name),
+    marks: Object.fromEntries(keyMarks(primaryKey)),
+    descriptions: Object.fromEntries(columns.map(column => [column.name, column.description]))
+  }))
 }
 
 const sortText = (values: Iterable<string>): string[] => [...new Set(values)].sort((one, other) => one.localeCompare(other))
@@ -194,7 +127,7 @@ export class CatalogDraft {
   #next = 0
   /** Whether anything changed since the tables were loaded. */
   edited = false
-  /** The columns APB2's rules write, for the names a catalog row may map; none until loaded. */
+  /** The columns APB2's rules write, for the names a fields.csv row may map; none until loaded. */
   rules: RuleColumns[] = []
 
   constructor (schemas: Schema[], tables: Map<string, Cells[]>) {
@@ -229,10 +162,7 @@ export class CatalogDraft {
   /** A new empty row, in the set given where the table has a `set` column. */
   add (table: string, set = ''): DraftRow {
     const schema = this.schema(table)
-    const row = this.#row(schema, {
-      ...(schema.columns.includes('set') ? { set } : {}),
-      ...(schema.columns.includes('fixed') ? { fixed: 'false' } : {})
-    })
+    const row = this.#row(schema, schema.columns.includes('set') ? { set } : {})
     this.#rows.get(table)?.push(row)
     this.edited = true
     return row
@@ -245,20 +175,19 @@ export class CatalogDraft {
     return row
   }
 
-  /** Change one cell; the columns the table fills itself follow, and a catalog.csv row naming a
-   * field with an empty basis gets the start of one from the rule. */
+  /** Change one cell; a fields.csv row naming a field with an empty basis gets the start of one
+   * from the rule. */
   update (table: string, id: number, column: string, value: string): void {
     const row = this.row(table, id)
     row.cells[column] = value
-    this.#derive(table, row)
-    if (table === 'catalog' && column === 'name' && (row.cells.basis ?? '') === '') {
+    if (table === 'fields' && column === 'name' && (row.cells.basis ?? '') === '') {
       const detail = this.#declared(row.cells).map(rule => rule.details[value]).find(found => found !== undefined)
       if (detail !== undefined) row.cells.basis = basisStart(detail)
     }
     this.edited = true
   }
 
-  /** The rule levels a catalog.csv row's source, version and level name; `*` names every one. */
+  /** The rule levels a fields.csv row's source, version and level name; `*` names every one. */
   #declared (cells: Cells): RuleColumns[] {
     const [software = '', version = ''] = (cells.source ?? '').split('/')
     const level = (cells.location ?? '').split('/')[0] ?? ''
@@ -266,24 +195,6 @@ export class CatalogDraft {
       .filter(row => row.cells.software === software && (version === '*' || row.cells.version === version))
       .map(row => row.cells.software_version_pattern ?? ''))
     return this.rules.filter(rule => rule.software === software && patterns.has(rule.pattern) && (level === '*' || rule.level === level))
-  }
-
-  /** The term rows a catalog.csv row maps: its set's key at its location. */
-  #term (cells: Cells): DraftRow[] {
-    return this.rows('terms').filter(term => term.cells.set === cells.set && term.cells.key === cells.key && term.cells.location === cells.location)
-  }
-
-  /** Fill a catalog.csv row's kind and PSI-MS terms from its term, and `fixed` true where the term
-   * fixes the row's qualifier at the row's value. A row naming no term yet keeps its cells. */
-  #derive (table: string, row: DraftRow): void {
-    if (DERIVED[table] === undefined) return
-    const term = this.#term(row.cells)
-    const first = term[0]
-    if (first === undefined) return
-    row.cells.kind = first.cells.kind ?? ''
-    row.cells.cv_accession = first.cells.cv_accession ?? ''
-    const fixes = term.some(found => (found.cells.qualifier ?? '') !== '' && found.cells.qualifier === row.cells.qualifier && found.cells.value === row.cells.value)
-    row.cells.fixed = fixes ? 'true' : 'false'
   }
 
   remove (table: string, id: number): void {
@@ -297,51 +208,40 @@ export class CatalogDraft {
     this.edited = true
   }
 
-  /** What a cell may hold, for a dropdown: true or false for a boolean; the values a pattern
-   * lists; or, for a column of foreign keys, the values the referenced tables hold for the row's
-   * other key fields filled so far. A `source` column also offers each `versions.csv` label and
-   * `*`. Null for free text. */
+  /** What a cell may hold, for a dropdown: the sets for a `set` cell; the set's keys for a `key`
+   * cell; the requirements for a `requirement` cell; for a fields.csv `location` the locations
+   * key_locations.csv gives the row's key, else every level and slot; a `source` offers each
+   * `versions.csv` label, `*`, and the producer of the row's set; a fields.csv `name` the names
+   * the rule writes there. Null for free text. */
   choices (table: string, cells: Cells, column: string): string[] | null {
-    const schema = this.schema(table)
     if (column === 'set' && table !== 'sets') return this.sets()
-    if (table === 'catalog' && column === 'name') return this.#names(cells)
-    if (table === 'catalog' && column === 'evidence_url') {
+    if (column === 'key' && table !== 'keys') {
+      return sortText(this.rows('keys', cells.set ?? '').map(row => row.cells.key ?? '').filter(key => key !== ''))
+    }
+    if (column === 'requirement') return REQUIREMENTS
+    if (table === 'fields' && column === 'name') return this.#names(cells)
+    if (table === 'fields' && column === 'evidence_url') {
       const source = (cells.source ?? '').split('/')[0] ?? ''
-      return sortText(this.rows('catalog')
+      return sortText(this.rows('fields')
         .filter(row => source === '' || (row.cells.source ?? '').split('/')[0] === source)
         .map(row => row.cells.evidence_url ?? '')
         .filter(url => url !== ''))
     }
-    if (schema.booleans.includes(column)) return ['true', 'false']
-    const pattern = schema.patterns[column]
-    const listed = pattern === undefined ? null : patternChoices(pattern)
-    if (listed !== null) return listed
-    const answers: Set<string>[] = []
-    for (const key of schema.foreignKeys) {
-      const at = key.fields.indexOf(column)
-      const target = key.reference[at]
-      if (at < 0 || target === undefined) continue
-      const matches = this.rows(key.resource).filter(row => key.fields.every((field, index) => {
-        const value = cells[field] ?? ''
-        const reference = key.reference[index] ?? ''
-        return field === column || value === '' || row.cells[reference] === value
-      }))
-      answers.push(new Set(matches.map(row => row.cells[target] ?? '').filter(value => value !== '')))
-    }
-    const [first, ...others] = answers
-    const found = first === undefined ? null : [...first].filter(value => others.every(other => other.has(value)))
     if (column === 'source') {
       const labels = this.rows('versions').flatMap(row => [`${row.cells.software ?? ''}/${row.cells.version ?? ''}`, `${row.cells.software ?? ''}/*`])
-      const apps = this.rows('producers').map(row => `${row.cells.producer ?? ''}/*`)
-      return sortText([...labels, ...apps, ...this.rows(table).map(row => row.cells.source ?? '')].filter(label => label !== ''))
+      const producers = this.rows('sets', cells.set ?? '').map(row => row.cells.producer ?? '').filter(producer => producer !== '').map(producer => `${producer}/*`)
+      return sortText([...labels, ...producers, ...this.rows(table).map(row => row.cells.source ?? '')].filter(label => label !== ''))
     }
-    if (column === 'location' && found === null) {
-      return LEVELS.flatMap(level => ATTRIBUTES.map(attribute => `${level}/${attribute}`))
+    if (column === 'location') {
+      const placed = table === 'fields'
+        ? this.rows('key_locations', cells.set ?? '').filter(row => (cells.key ?? '') === '' || row.cells.key === cells.key).map(row => row.cells.location ?? '')
+        : []
+      return placed.length > 0 ? sortText(placed) : LEVELS.flatMap(level => ATTRIBUTES.map(attribute => `${level}/${attribute}`))
     }
-    return found === null ? null : sortText(found)
+    return null
   }
 
-  /** The names a catalog.csv row may map, as `<layer or table>/<column>`: the layers, or the obs or var
+  /** The names a fields.csv row may map, as `<layer or table>/<column>`: the layers, or the obs or var
    * columns, APB2's rules write for the row's source, version and level (`*` every version or
    * level), and the names other rows already map there. */
   #names (cells: Cells): string[] {
@@ -350,70 +250,30 @@ export class CatalogDraft {
     const written = attribute === 'layers'
       ? declared.flatMap(rule => rule.layers.map(layer => `${layer}/-`))
       : attribute === 'var' || attribute === 'obs' ? declared.flatMap(rule => rule[attribute].map(column => `-/${column}`)) : []
-    const mapped = this.rows('catalog').filter(row => row.cells.source === cells.source && row.cells.location === cells.location).map(row => row.cells.name ?? '')
+    const mapped = this.rows('fields').filter(row => row.cells.source === cells.source && row.cells.location === cells.location).map(row => row.cells.name ?? '')
     return sortText([...written, ...mapped].filter(name => name !== ''))
   }
 
-  /** Whether a row of the key's table holds these values in the key's reference columns. */
-  #answers (key: ForeignKey, values: string[]): boolean {
-    return this.rows(key.resource).some(target => key.reference.every((column, index) => target.cells[column] === values[index]))
-  }
-
-  /** The rows of other tables a row lacks: the cells each needs, those it is matched by first.
-   * A row needs one only once the target holds rows of it, as a set needs `unknown` once it has
-   * kinds. */
-  #lacks (table: string, row: DraftRow): Array<{ needed: Needed; cells: Cells }> {
-    return NEEDED
-      .filter(needed => needed.table === table && this.schemas.some(schema => schema.name === needed.target))
-      .filter(needed => needed.columns.every(column => (row.cells[column] ?? '') !== ''))
-      .filter(needed => this.rows(needed.target).some(target => needed.columns.every(column => target.cells[column] === row.cells[column])))
-      .map(needed => ({ needed, cells: { ...Object.fromEntries(needed.columns.map(column => [column, row.cells[column] ?? ''])), ...needed.match } }))
-      .filter(({ needed, cells }) => !this.rows(needed.target).some(target => Object.entries(cells).every(([column, value]) => target.cells[column] === value)))
-  }
-
-  /** What every row lacks or breaks; see {@link Problem}. A foreign key with an empty field is not
-   * checked, as a key the row leaves open, and an empty cell is checked only if required. */
+  /** What every row lacks or breaks; see {@link Problem}. An empty cell is checked only if
+   * required. */
   problems (): Problem[] {
     const problems: Problem[] = []
     for (const schema of this.schemas) {
       const seen = new Set<string>()
-      const taken = new Map(schema.unique.map(column => [column, new Set<string>()]))
       for (const row of this.rows(schema.name)) {
-        const found = (column: string, message: string, level: Problem['level'] = 'broken', resolvable = false): void => {
-          problems.push({ table: schema.name, id: row.id, column, message, level, resolvable })
+        const found = (column: string, message: string, level: Problem['level'] = 'broken'): void => {
+          problems.push({ table: schema.name, id: row.id, column, message, level })
         }
         const key = JSON.stringify(schema.primaryKey.map(column => row.cells[column] ?? ''))
         if (schema.primaryKey.length > 0 && seen.has(key)) found(schema.primaryKey[0] ?? '', `repeats the primary key ${schema.primaryKey.join(', ')} of another row`)
         seen.add(key)
-        for (const [column, values] of taken) {
-          const value = row.cells[column] ?? ''
-          if (value !== '' && values.has(value)) found(column, `'${value}' is already the ${column} of another row; ${column} is unique`)
-          values.add(value)
-        }
-        if (schema.name === 'catalog' && (row.cells.basis ?? '').trim().endsWith(':')) {
+        if (schema.name === 'fields' && (row.cells.basis ?? '').trim().endsWith(':')) {
           found('basis', 'basis says where the value is read from; add what it means after the colon', 'incomplete')
         }
         for (const column of schema.required) {
           if ((row.cells[column] ?? '') !== '') continue
-          const shapes = schema.keys.includes(column) || column in schema.patterns
-          found(column, shapes ? `${column} is empty; a key or patterned column needs a value` : `${column} is empty; datapackage.json requires it`, shapes ? 'broken' : 'incomplete')
-        }
-        for (const [column, pattern] of Object.entries(schema.patterns)) {
-          const value = row.cells[column] ?? ''
-          if (value !== '' && !new RegExp(pattern).test(value)) found(column, `'${value}' does not match ${pattern}`)
-        }
-        for (const foreign of schema.foreignKeys) {
-          const values = foreign.fields.map(field => row.cells[field] ?? '')
-          if (values.some(value => value === '') || this.#answers(foreign, values)) continue
-          const column = foreign.fields.find(field => field !== 'set') ?? foreign.fields[0] ?? ''
-          found(column, `${foreign.fields.join(', ')} = ${values.join(', ')} names no row of ${foreign.resource}`, 'broken', !READ_ONLY.includes(foreign.resource))
-        }
-        for (const { needed } of this.#lacks(schema.name, row)) found(needed.columns.at(-1) ?? '', needed.message, 'broken', true)
-        if (DERIVED[schema.name] !== undefined) {
-          const pinned = this.#term(row.cells).find(term => (term.cells.qualifier ?? '') !== '' && term.cells.qualifier === row.cells.qualifier)
-          if (pinned !== undefined && pinned.cells.value !== row.cells.value) {
-            found('value', `the term ${row.cells.key ?? ''} fixes ${pinned.cells.qualifier ?? ''} = ${pinned.cells.value ?? ''}`)
-          }
+          const keyed = schema.primaryKey.includes(column)
+          found(column, keyed ? `${column} is empty; a primary-key column needs a value` : `${column} is empty; schema.sql requires it`, keyed ? 'broken' : 'incomplete')
         }
       }
     }
@@ -428,38 +288,6 @@ export class CatalogDraft {
       const levels = new Set(problems.filter(problem => problem.table === name).map(problem => problem.level))
       return [name, levels.has('broken') ? 'broken' : levels.has('incomplete') ? 'incomplete' : 'complete']
     }))
-  }
-
-  /** Add the row each unanswered foreign key needs, its key columns filled and the rest empty,
-   * and the `unknown` value each qualifier with values needs, until nothing
-   * resolvable is left; a row added may need rows of its own, as a qualifier value needs its
-   * qualifier. Returns how many rows each table gained. */
-  resolve (): Record<string, number> {
-    const added: Record<string, number> = {}
-    for (let pass = 0; pass < this.schemas.length; pass += 1) {
-      let grew = false
-      for (const schema of this.schemas) {
-        for (const row of [...this.rows(schema.name)]) {
-          for (const foreign of schema.foreignKeys) {
-            const values = foreign.fields.map(field => row.cells[field] ?? '')
-            if (READ_ONLY.includes(foreign.resource) || values.some(value => value === '') || this.#answers(foreign, values)) continue
-            const target = this.schema(foreign.resource)
-            this.#rows.get(target.name)?.push(this.#row(target, Object.fromEntries(foreign.reference.map((column, index) => [column, values[index] ?? '']))))
-            added[target.name] = (added[target.name] ?? 0) + 1
-            grew = true
-          }
-          for (const { needed, cells } of this.#lacks(schema.name, row)) {
-            const target = this.schema(needed.target)
-            this.#rows.get(target.name)?.push(this.#row(target, { ...cells, ...needed.fill }))
-            added[target.name] = (added[target.name] ?? 0) + 1
-            grew = true
-          }
-        }
-      }
-      if (!grew) break
-    }
-    if (Object.keys(added).length > 0) this.edited = true
-    return added
   }
 
   /** The tables as CSV files: every table for every set, or for one set only the tables with a

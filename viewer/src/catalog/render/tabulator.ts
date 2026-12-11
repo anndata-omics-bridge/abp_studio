@@ -12,7 +12,7 @@ const DEFAULTS: Options = {
   layout: 'fitDataFill',
   placeholder: 'No rows',
   maxHeight: '75vh',
-  // Field names such as `qualifier.kind` are flat keys, not paths into nested data.
+  // Field names are flat keys: a dot in one is no path into nested data.
   nestedFieldSeparator: false,
   columnDefaults: { headerHozAlign: 'left', resizable: true }
 }

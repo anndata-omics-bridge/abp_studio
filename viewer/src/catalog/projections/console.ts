@@ -268,32 +268,30 @@ return {
   },
   {
     category: 'Lookup', label: 'DIA-NN protein terms, 1.8 and 2.2 side by side',
-    code: `// One row per version. DIA-NN 2.x reports no unnormalized protein intensity, only MaxLFQ.
+    code: `// One row per version. DIA-NN 2.x reports no unnormalized protein intensity.
 ['1.8.1', '2.2.0'].map(version => {
   const abundance = new Catalog(bundle, 'DIA-NN', version, 'abundance_alpha').levels.get('protein')
   const confidence = new Catalog(bundle, 'DIA-NN', version, 'confidence_alpha').levels.get('protein')
   return {
     version,
     intensity: abundance.layers.get('intensity'),
-    maxlfq: abundance.layers.get('intensity_norm_settings', { aggregation: 'maxlfq' }),
     q_value: confidence.var.get('q_value'),
     q_value_per_run: confidence.layers.get('q_value')
   }
 })`
   },
   {
-    category: 'Lookup', label: 'A qualifier picks one of two fields of a term',
-    code: `const protein = new Catalog(bundle, 'DIA-NN', '1.8.1', 'abundance_alpha').levels.get('protein').layers
-// Two DIA-NN columns are intensity_norm_settings, so the term alone throws and names both.
-try { protein.name('intensity_norm_settings') } catch (error) { print(error.message) }
-// The aggregation qualifier picks one of them.
-return {
-  maxlfq: protein.name('intensity_norm_settings', { aggregation: 'maxlfq' }),
-  top_n: protein.name('intensity_norm_settings', { aggregation: 'top_n' })
-}`
+    category: 'Lookup', label: 'A key two fields answer names both',
+    code: `const catalog = new Catalog(bundle, 'DIA-NN', '1.8.1', 'abundance_alpha')
+// Two DIA-NN 1.8 protein columns are intensity_norm_settings, so the key throws and names both.
+try { catalog.levels.get('protein').layers.name('intensity_norm_settings') } catch (error) { print(error.message) }
+// DIA-NN 2.2 writes only one of them.
+print(new Catalog(bundle, 'DIA-NN', '2.2.0', 'abundance_alpha').levels.get('protein').layers.name('intensity_norm_settings'))
+// Both fields, from the catalog's fields.
+return catalog.fields().filter(row => row.level === 'protein' && row.key === 'intensity_norm_settings')`
   },
   { category: 'Fields', label: 'Every field MaxQuant 2.0 writes, by term', code: "// One row per MaxQuant 2.0 field the abundance set maps, with its term.\nnew Catalog(bundle, 'MaxQuant', '2.0.1', 'abundance_alpha').fields()" },
   { category: 'Coverage', label: 'What each software version lacks', code: "// The software versions missing a required or recommended abundance term.\nrule_coverage(bundle, 'abundance_alpha').filter(row => row.verdict !== 'pass')" },
-  { category: 'Tables', label: 'One set as the long table', code: "// The chromatography set as one table: a row per field and qualifier.\ncatalog_table(bundle, 'chromatography_alpha')" },
+  { category: 'Tables', label: 'One set as the long table', code: "// The chromatography set as one table: a row per field and software version.\ncatalog_table(bundle, 'chromatography_alpha')" },
   { category: 'Editor', label: 'The editor\'s tables: their states and problems', code: '// What the Editor tab holds now: each table\'s state, then its problems.\nprint(editor.states())\neditor.problems()' }
 ]

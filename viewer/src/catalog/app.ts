@@ -83,7 +83,7 @@ class BundleViews {
   constructor (bundle: Bundle) {
     this.bundle = bundle
     this.sets = sets(bundle).map(row => cellText(row.set))
-    this.resources = parseResources(bundle.json('data', 'datapackage.json'))
+    this.resources = parseResources(bundle.text('data', 'schema.sql'))
   }
 
   get tabs (): Tab[] {
@@ -119,16 +119,16 @@ class BundleViews {
   /** The editor's draft: the stored tables as loaded, then as edited. */
   get draft (): CatalogDraft {
     this.#draft ??= new CatalogDraft(
-      parseSchemas(this.bundle.json('data', 'datapackage.json')),
+      parseSchemas(this.bundle.text('data', 'schema.sql')),
       new Map(this.resources.map(({ name, path }) => [name, this.bundle.csv('data', path).rows as Cells[]]))
     )
     return this.#draft
   }
 
-  /** Save every set's tables with datapackage.json, or one set's tables, as a zip. */
+  /** Save every set's tables with schema.sql, or one set's tables, as a zip. */
   save (set: string): void {
     const files = this.draft.files(set)
-    if (set === '') files.push({ name: 'datapackage.json', text: `${JSON.stringify(this.bundle.json('data', 'datapackage.json'), null, 2)}\n` })
+    if (set === '') files.push({ name: 'schema.sql', text: this.bundle.text('data', 'schema.sql') })
     download(set === '' ? 'apb-catalog-tables.zip' : `apb-catalog-${set}.zip`, files)
   }
 
@@ -159,7 +159,7 @@ class BundleViews {
         })
       ]
       case 'meanings': return this.meanings(filter)
-      case 'coverage': return [tableView('coverage', 'Coverage: what a converted result lacks', 'A gap report. Each row is one software version and level, checked against what its set requires (the requirement column of terms.csv, per level and slot) and naming the keys it has no column for. verdict: fail when a required key is missing, warn when a recommended one is, pass otherwise. Read Spectronaut, 19–20, peptidoform_fragment, warn, recommended peptidoform_fragment in var as: a Spectronaut 19–20 result, on its fragment level, has no var column for the key peptidoform_fragment, which apb recommends. Only sets with requirements appear, today apb and abundance; the columns a result does have are in Meanings.', coverage(chosen(this.coverage, filter)), COVERAGE_FIELDS)]
+      case 'coverage': return [tableView('coverage', 'Coverage: what a converted result lacks', 'A gap report. Each row is one software version and level, checked against what its set requires (the requirement column of key_locations.csv, per level and slot) and naming the keys it has no column for. verdict: fail when a required key is missing, warn when a recommended one is, pass otherwise. Read Spectronaut, 19–20, peptidoform_fragment, warn, recommended peptidoform_fragment in var as: a Spectronaut 19–20 result, on its fragment level, has no var column for the key peptidoform_fragment, which apb recommends. Only sets with requirements appear, today apb and abundance; the columns a result does have are in Meanings.', coverage(chosen(this.coverage, filter)), COVERAGE_FIELDS)]
       case 'long': return [tableView('long', 'Long table', 'One row per entry and software version it applies to, as apb-catalog table prints it.', { columns: this.long.columns, rows: chosen(this.long.rows, filter) })]
       case 'software': return [tableView('software', 'Software versions', 'The software versions APB2 supports, from versions.csv, one row per level. fields: how many distinct cataloged layers and columns that version writes on that level, in the chosen set and slot; a field several sets catalog counts once. Click a row, or focus it and press Enter, to list its entries.', this.software(filter))]
     }
@@ -172,7 +172,8 @@ class BundleViews {
   meanings (filter: Filter): TableView[] {
     const { set } = filter
     const rows = chosen(this.coverage, filter)
-    const { table, keys } = keyColumns(rows)
+    const definitions = Object.fromEntries(this.bundle.csv('data', 'keys.csv').rows.filter(row => row.set === set).map(row => [row.key, row.definition]))
+    const { table, keys } = keyColumns(rows, definitions)
     const views = [tableView(`meanings:${set}`, `${set}: column per key`, 'What each software version calls each key of the set, on each level. Empty: not cataloged; missing required, recommended or optional: asked for by the set but not cataloged.', table, keys)]
     const apps = appFields(rows)
     if (apps.rows.length > 0) views.push(tableView(`apps:${set}`, `${set}: written by apps`, 'Fields an app writes after conversion, the same for every software version; they exist once the app has run.', apps))
@@ -243,14 +244,6 @@ async function main (): Promise<void> {
           if (!window.confirm('Empty every table of the editor? Edits not saved are lost.')) return
           catalog.draft.clear()
           void edit(tab, set).catch(report)
-        },
-        resolve: () => {
-          const added = Object.entries(catalog.draft.resolve()).map(([table, rows]) => `${rows} to ${table}`)
-          const note = added.length === 0
-            ? 'Resolve added nothing: every red reference needs a value first.'
-            : `Resolve added rows: ${added.join(', ')}. Their key cells are filled; fill their orange cells in those tables.`
-          app.sets = [...new Set([...catalog.sets, ...catalog.draft.sets()])]
-          void edit(tab, set, note).catch(report)
         }
       }, note)])
     }

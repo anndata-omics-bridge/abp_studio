@@ -580,9 +580,3 @@ section.view p {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
-
-/* Cells the editor fills itself, from the row's term. */
-.tabulator .tabulator-row .tabulator-cell.cell-derived {
-  color: var(--muted);
-  font-style: italic;
-}

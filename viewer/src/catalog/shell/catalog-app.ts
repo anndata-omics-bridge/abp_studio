@@ -16,14 +16,15 @@ const GROUPS: Array<{ group: TabGroup; label: string; description: string }> = [
   {
     group: 'tables',
     label: 'Catalog',
-    description: 'The catalog as the bundle stores it: one CSV table per tab, each column described in datapackage.json; ' +
-      '[PK] marks a primary key, [K] part of one, [FK] part of a foreign key. The views are computed from these tables.'
+    description: 'The catalog as the bundle stores it: one CSV table per tab, each column described in schema.sql; ' +
+      '[PK] marks a primary key, [K] part of one. The views are computed from these tables.'
   },
   {
     group: 'editor',
     label: 'Editor (demo)',
-    description: 'A demo, not for production: edit the catalog tables in this browser. Start with sets, name your set, then add its terms, ' +
-      'kinds and qualifiers, and map the terms in catalog. Foreign-key cells offer the values the referenced tables hold; red cells break a key. ' +
+    description: 'A demo, not for production: edit the catalog tables in this browser. Start with sets, name your set, then add its keys, ' +
+      'where each may appear in key_locations, and map them to fields. Set, key, location and source cells offer the values the other tables hold; ' +
+      'red cells break a primary key, orange ones lack a required description; apb-catalog checks the rest when it loads the tables. ' +
       'Edits stay in this page until you save every set, or the chosen set, as a zip of CSV tables; one set\'s zip is a plugin package\'s folder.'
   },
   {

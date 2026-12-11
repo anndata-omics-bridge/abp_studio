@@ -5,28 +5,36 @@ import { appFields, coverage, keyColumns } from '../../viewer/src/catalog/projec
 import { fieldCount, softwareList, versionEntries } from '../../viewer/src/catalog/projections/software.ts'
 import { cellText, chosen, levelsOf, parseResources, storedView, tableOf } from '../../viewer/src/catalog/projections/tables.ts'
 
-const DATAPACKAGE = {
-  name: 'apb-catalog',
-  resources: [
-    {
-      name: 'catalog',
-      path: 'catalog.csv',
-      description: 'One row per cataloged field.',
-      schema: { fields: [{ name: 'set', type: 'string', description: 'The set.' }, { name: 'reference', type: 'string' }] }
-    },
-    { name: 'rule_levels', path: 'rule_levels.csv', schema: { fields: [{ name: 'software', description: 'The software.' }] } }
-  ]
-}
+// A schema.sql cut down to what the viewer reads: tables, columns with the comment ending their
+// first line, NOT NULL, primary keys, and lines that are no CSV column.
+const SCHEMA_SQL = `-- A catalog's tables.
+CREATE VIEW format AS SELECT '0.35' AS version;
 
-// rule_coverage rows as apb-catalog-ts returns them, each with the set it was asked for: one
-// qualifier.<name> column per qualifier of its set.
+CREATE TABLE entries (
+    "set"     TEXT NOT NULL,  -- The set.
+    reference TEXT NOT NULL
+        CONSTRAINT reference_pattern CHECK (reference GLOB '?*'),
+    -- the reference's level, which no CSV column holds
+    level TEXT GENERATED ALWAYS AS (substr(reference, 1, 1)) VIRTUAL,
+    PRIMARY KEY ("set", reference),
+    FOREIGN KEY ("set") REFERENCES sets
+) STRICT;
+
+-- Written from the rules; never edited by hand.
+-- One row per software.
+CREATE TABLE rule_levels (
+    software TEXT NOT NULL PRIMARY KEY  -- The software.
+) STRICT;
+`
+
+// rule_coverage rows as apb-catalog-ts returns them, each with the set it was asked for.
 const COVERAGE = [
-  { set: 'confidence', software: 'WOMBAT', version: '1.x', software_version_pattern: '^1\\.', level: 'protein', slot: 'layers', table: null, name: 'PG_Q', key: 'q_value', kind: 'q_value', 'qualifier.stage': 'identification', producer: null, requirement: null, needs: null, verdict: null },
-  { set: 'confidence', software: 'WOMBAT', version: '2.x', software_version_pattern: '^2\\.', level: 'protein', slot: 'layers', table: null, name: 'Q', key: 'q_value', kind: 'q_value', 'qualifier.stage': 'identification', producer: null, requirement: null, needs: null, verdict: null },
-  { set: 'confidence', software: 'WOMBAT', version: '2.x', software_version_pattern: '^2\\.', level: 'protein', slot: 'layers', table: null, name: 'Q2', key: 'q_value', kind: 'q_value', 'qualifier.stage': 'identification', producer: null, requirement: null, needs: null, verdict: null },
-  { set: 'apb', software: 'WOMBAT', version: '2.x', software_version_pattern: '^2\\.', level: 'protein', slot: 'var', table: null, name: 'decoy', key: 'decoy', kind: 'decoy', 'qualifier.convention': null, producer: null, requirement: 'required', needs: null, verdict: 'fail' },
-  { set: 'apb', software: 'WOMBAT', version: '2.x', software_version_pattern: '^2\\.', level: 'protein', slot: 'obs', table: null, name: null, key: 'group', kind: 'group', 'qualifier.convention': 'sdrf', producer: null, requirement: 'required', needs: null, verdict: 'fail' },
-  { set: 'apb', software: 'WOMBAT', version: '1.x', software_version_pattern: '^1\\.', level: 'protein', slot: null, table: null, name: null, key: null, kind: null, 'qualifier.convention': null, producer: null, requirement: null, needs: null, verdict: 'pass' }
+  { set: 'confidence', software: 'WOMBAT', version: '1.x', software_version_pattern: '^1\\.', level: 'protein', slot: 'layers', table: null, name: 'PG_Q', key: 'q_value', producer: null, requirement: null, needs: null, verdict: null },
+  { set: 'confidence', software: 'WOMBAT', version: '2.x', software_version_pattern: '^2\\.', level: 'protein', slot: 'layers', table: null, name: 'Q', key: 'q_value', producer: null, requirement: null, needs: null, verdict: null },
+  { set: 'confidence', software: 'WOMBAT', version: '2.x', software_version_pattern: '^2\\.', level: 'protein', slot: 'layers', table: null, name: 'Q2', key: 'q_value', producer: null, requirement: null, needs: null, verdict: null },
+  { set: 'apb', software: 'WOMBAT', version: '2.x', software_version_pattern: '^2\\.', level: 'protein', slot: 'var', table: null, name: 'decoy', key: 'decoy', producer: null, requirement: 'required', needs: null, verdict: 'fail' },
+  { set: 'apb', software: 'WOMBAT', version: '2.x', software_version_pattern: '^2\\.', level: 'protein', slot: 'obs', table: null, name: null, key: 'group', producer: null, requirement: 'required', needs: null, verdict: 'fail' },
+  { set: 'apb', software: 'WOMBAT', version: '1.x', software_version_pattern: '^1\\.', level: 'protein', slot: null, table: null, name: null, key: null, producer: null, requirement: null, needs: null, verdict: 'pass' }
 ]
 
 // catalog_table rows: vendor entries once per pattern, the others without one.
@@ -49,62 +57,51 @@ const VERSIONS = {
   ]
 }
 
-test('stored tables come in datapackage order with each column described', () => {
-  const [entries, levels] = parseResources(DATAPACKAGE)
-  assert.equal(entries.name, 'catalog')
-  assert.equal(entries.description, 'One row per cataloged field.')
-  assert.deepEqual(entries.fields, [{ name: 'set', description: 'The set.' }, { name: 'reference', description: '' }])
+test('stored tables come in schema.sql order, each column described by the comment ending its first line', () => {
+  const [entries, levels] = parseResources(SCHEMA_SQL)
+  assert.equal(entries.name, 'entries')
+  assert.equal(entries.path, 'entries.csv')
+  assert.equal(entries.description, '')
+  assert.deepEqual(entries.fields, [{ name: 'set', description: 'The set.', mark: '[K]' }, { name: 'reference', description: '', mark: '[K]' }], 'a generated column is no CSV column')
   assert.equal(levels.path, 'rule_levels.csv')
-  assert.equal(levels.description, '')
+  assert.equal(levels.description, 'Written from the rules; never edited by hand. One row per software.')
 })
 
-test('a column header says whether the column is the primary key, part of it, or of a foreign key', () => {
-  const schema = (primaryKey) => ({
-    fields: [{ name: 'set' }, { name: 'kind' }, { name: 'definition' }],
-    primaryKey,
-    foreignKeys: [{ fields: ['set'], reference: { resource: 'sets', fields: ['set'] } }]
-  })
-  const [kinds, single] = parseResources({
-    resources: [
-      { name: 'kinds', path: 'kinds.csv', schema: schema(['set', 'kind']) },
-      { name: 'sets', path: 'sets.csv', schema: schema('kind') }
-    ]
-  })
-  const table = { columns: ['set', 'kind', 'definition'], rows: [] }
-  assert.deepEqual(storedView(kinds, table, EVERY).columns.map(({ title }) => title), ['set [K] [FK]', 'kind [K]', 'definition'])
-  assert.deepEqual(storedView(single, table, EVERY).columns.map(({ title }) => title), ['set [FK]', 'kind [PK]', 'definition'])
+test('a column header says whether the column is the primary key or part of it', () => {
+  const [entries, levels] = parseResources(SCHEMA_SQL)
+  assert.deepEqual(storedView(entries, { columns: ['set', 'reference'], rows: [] }, EVERY).columns.map(({ title }) => title), ['set [K]', 'reference [K]'])
+  assert.deepEqual(storedView(levels, { columns: ['software'], rows: [] }, EVERY).columns.map(({ title }) => title), ['software [PK]'])
 })
 
-test('a datapackage without resources is refused, not shown empty', () => {
-  assert.throws(() => parseResources({ name: 'apb-catalog' }), /lists no resources/)
-  assert.throws(() => parseResources({ resources: [{ name: 'catalog', path: 'catalog.csv' }] }), /no schema fields/)
+test('a schema.sql without tables is refused, not shown empty', () => {
+  assert.throws(() => parseResources("CREATE VIEW format AS SELECT '0.35' AS version;"), /declares no tables/)
 })
 
 test('a stored table keeps its stored columns and shows only the chosen set', () => {
-  const [entries] = parseResources(DATAPACKAGE)
+  const [entries] = parseResources(SCHEMA_SQL)
   const table = { columns: ['set', 'reference'], rows: [{ set: 'apb', reference: 'decoy' }, { set: 'abundance', reference: 'Intensity' }] }
   const view = storedView(entries, table, { ...EVERY, set: 'apb' })
   assert.deepEqual(view.rows, [{ set: 'apb', reference: 'decoy' }])
   assert.deepEqual(view.columns.map(({ field, tooltip }) => [field, tooltip]), [['set', 'The set.'], ['reference', '']])
-  assert.deepEqual(view.legend, [{ name: 'set', description: 'The set.' }], 'a stored table lists what each described column holds')
+  assert.deepEqual(view.legend, [{ name: 'set', description: 'The set.', mark: '[K]' }], 'a stored table lists what each described column holds')
   assert.equal(storedView(entries, table, EVERY).rows.length, 2)
   assert.equal(storedView(entries, { columns: ['set'], rows: [] }, { ...EVERY, set: 'apb' }).columns.length, 1)
 })
 
 test('a column with many distinct values filters by text, a short one by a value list', () => {
-  const [entries] = parseResources(DATAPACKAGE)
+  const [entries] = parseResources(SCHEMA_SQL)
   const rows = Array.from({ length: 41 }, (_, index) => ({ set: 'apb', reference: `column_${index}` }))
   const view = storedView(entries, { columns: ['set', 'reference'], rows }, EVERY)
   assert.deepEqual(view.columns.map(({ filter }) => filter), ['list', 'input'])
 })
 
 test('a table without a set column is shown whole whatever the set', () => {
-  const [, levels] = parseResources(DATAPACKAGE)
+  const [, levels] = parseResources(SCHEMA_SQL)
   assert.equal(storedView(levels, VERSIONS, { set: 'apb', level: 'protein', location: 'var' }).rows.length, 2)
 })
 
 test('stored entries are chosen by the level and location their location names', () => {
-  const [entries] = parseResources(DATAPACKAGE)
+  const [entries] = parseResources(SCHEMA_SQL)
   const rows = [
     { set: 'abundance', source: 'DIA-NN/*', location: 'protein/layers', name: 'PG_MaxLFQ/-' },
     { set: 'abundance', source: 'DIA-NN/*', location: 'peptidoform_ion/var', name: '-/Precursor_Charge' },
@@ -133,26 +130,24 @@ test('cells read as text: lists joined, missing values empty', () => {
 })
 
 test('a set\'s keys become columns, each cell naming the column a software version keeps it in', () => {
-  const { table, keys } = keyColumns(COVERAGE.filter(row => row.set === 'confidence'))
+  const { table, keys } = keyColumns(COVERAGE.filter(row => row.set === 'confidence'), { q_value: 'The q-value.' })
   assert.deepEqual(table.columns, ['software', 'version', 'level', 'q_value'])
   assert.deepEqual(table.rows, [
     { software: 'WOMBAT', version: '1.x', level: 'protein', q_value: 'PG_Q' },
     { software: 'WOMBAT', version: '2.x', level: 'protein', q_value: 'Q, Q2' }
   ])
-  assert.deepEqual(keys, [{ name: 'q_value', description: 'q_value, stage=identification, in layers' }])
+  assert.deepEqual(keys, [{ name: 'q_value', description: 'The q-value. In layers.' }])
 })
 
-test('a key\'s legend names only what all its rows share, and which qualifiers vary between versions', () => {
-  const field = { set: 'abundance', software: 'WOMBAT', level: 'protein', table: null, key: 'intensity_norm_settings', kind: 'intensity', 'qualifier.normalization': 'run_setting', producer: null, requirement: null, needs: null, verdict: null }
+test('a key\'s legend is its definition and every slot its rows name', () => {
+  const field = { set: 'abundance', software: 'WOMBAT', level: 'protein', table: null, key: 'intensity_norm_settings', producer: null, requirement: null, needs: null, verdict: null }
   const rows = [
-    { ...field, version: '1.x', slot: 'layers', name: 'PG_Normalised', 'qualifier.aggregation': 'top_n', 'qualifier.ms_level': 'ms2' },
-    { ...field, version: '2.x', slot: 'layers', name: 'LFQ', 'qualifier.aggregation': 'maxlfq', 'qualifier.ms_level': 'ms2' },
-    { ...field, version: '3.x', slot: 'var', name: null, requirement: 'recommended', 'qualifier.aggregation': null, 'qualifier.ms_level': null }
+    { ...field, version: '1.x', slot: 'layers', name: 'PG_Normalised' },
+    { ...field, version: '2.x', slot: 'layers', name: 'LFQ' },
+    { ...field, version: '3.x', slot: 'var', name: null, requirement: 'recommended' }
   ]
-  assert.deepEqual(keyColumns(rows).keys, [{
-    name: 'intensity_norm_settings',
-    description: 'intensity, ms_level=ms2, normalization=run_setting, in layers or var; aggregation varies by software version'
-  }], 'not the first row\'s aggregation=top_n, and a missing row\'s empty qualifiers do not count')
+  assert.deepEqual(keyColumns(rows, { intensity_norm_settings: 'A normalized signal.' }).keys, [{ name: 'intensity_norm_settings', description: 'A normalized signal. In layers or var.' }])
+  assert.deepEqual(keyColumns(rows).keys, [{ name: 'intensity_norm_settings', description: 'In layers or var.' }], 'a key without a definition names its slots alone')
 })
 
 test('a required key a version lacks reads missing, and a version with no fields keeps its row', () => {
@@ -165,7 +160,7 @@ test('a required key a version lacks reads missing, and a version with no fields
 })
 
 test('fields an app writes are listed once, with their levels, not per software version', () => {
-  const written = { set: 'apb', software: 'WOMBAT', level: 'peptide', slot: 'varm', table: 'fasta_validation', name: 'is_proteotypic', key: 'is_proteotypic', kind: 'is_proteotypic', 'qualifier.convention': null, producer: 'apb-fasta', requirement: null, needs: 'run `apb-fasta verify-peptides`', verdict: null }
+  const written = { set: 'apb', software: 'WOMBAT', level: 'peptide', slot: 'varm', table: 'fasta_validation', name: 'is_proteotypic', key: 'is_proteotypic', producer: 'apb-fasta', requirement: null, needs: 'run `apb-fasta verify-peptides`', verdict: null }
   const rows = [
     { ...written, version: '1.x' },
     { ...written, version: '2.x' },

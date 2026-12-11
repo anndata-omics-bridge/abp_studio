@@ -1,10 +1,11 @@
 import type { CellComponent, ColumnDefinition, Tabulator } from '../../shared/tabulator.js'
 import { TabulatorFull } from '../../shared/tabulator.js'
 import type { CatalogDraft, Cells, DraftFile, Problem } from '../projections/editor.js'
-import { DERIVED, READ_ONLY, zipFiles } from '../projections/editor.js'
+import { READ_ONLY, zipFiles } from '../projections/editor.js'
 
 // One editable stored table of the catalog editor demo: a toolbar, the problems the draft has, and
-// a Tabulator whose foreign-key columns edit by dropdown. The draft holds every change.
+// a Tabulator whose set, key, location, source and name columns edit by dropdown. The draft holds
+// every change.
 
 const ID = '_id'
 
@@ -16,8 +17,6 @@ export interface EditorActions {
   save: (set: string) => void
   /** Empty every editable table and show this one again. */
   clear: () => void
-  /** Add the rows the unanswered foreign keys need and show this table again. */
-  resolve: () => void
 }
 
 /** Offer files to the browser as one zip download, each under the zip's folder. */
@@ -80,18 +79,16 @@ export async function mountEditor (host: HTMLElement, draft: CatalogDraft, table
   }
   const columns: ColumnDefinition[] = schema.columns.map((column): ColumnDefinition => {
     const mark = schema.marks[column]
-    const derived = DERIVED[table]?.includes(column) ?? false
-    const description = `${schema.descriptions[column] ?? ''}${derived ? ' The editor fills it from the term in terms.csv.' : ''}`
+    const description = schema.descriptions[column] ?? ''
     const shown: ColumnDefinition = {
-      title: `${column}${mark === undefined ? '' : ` ${mark}`}${derived ? ' (from term)' : ''}`,
+      title: `${column}${mark === undefined ? '' : ` ${mark}`}`,
       field: column,
       minWidth: 90,
       formatter,
       headerFilter: 'input',
-      ...(description === '' ? {} : { headerTooltip: description }),
-      ...(derived ? { cssClass: 'cell-derived' } : {})
+      ...(description === '' ? {} : { headerTooltip: description })
     }
-    if (!editable || derived) return shown
+    if (!editable) return shown
     if (draft.choices(table, {}, column) === null) return { ...shown, editor: 'input' }
     return {
       ...shown,
@@ -130,7 +127,6 @@ export async function mountEditor (host: HTMLElement, draft: CatalogDraft, table
   })
   await new Promise<void>(resolve => tabulator.on('tableBuilt', resolve))
 
-  const resolve = button('Resolve: add the rows red references need', actions.resolve)
   const refresh = (): void => {
     const all = draft.problems()
     const here = all.filter(problem => problem.table === table)
@@ -138,10 +134,9 @@ export async function mountEditor (host: HTMLElement, draft: CatalogDraft, table
     const count = (level: Problem['level']): number => here.filter(problem => problem.level === level).length
     const elsewhere = all.length - here.length
     status.textContent = all.length === 0
-      ? 'Complete: every key is answered and every required cell filled.'
+      ? 'Complete: every primary key is unique and every required cell filled.'
       : `In ${table}: ${count('broken')} broken (red), ${count('incomplete')} missing a description (orange); ${elsewhere} in the other tables. Hover a cell for the reason.`
     status.classList.toggle('error', here.some(problem => problem.level === 'broken'))
-    resolve.hidden = !all.some(problem => problem.resolvable)
     for (const row of tabulator.getRows()) row.reformat()
   }
   const changed = (): void => { refresh(); actions.changed() }
@@ -165,7 +160,6 @@ export async function mountEditor (host: HTMLElement, draft: CatalogDraft, table
       void cell.getRow().update({ ...draft.row(table, id).cells }).then(changed)
     })
   }
-  if (editable) toolbar.append(resolve)
   toolbar.append(button('Save every set (zip)', () => { actions.save('') }))
   if (set !== '') toolbar.append(button(`Save ${set} (zip)`, () => { actions.save(set) }))
   if (editable) toolbar.append(button('Start empty', actions.clear))

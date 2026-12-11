@@ -1,72 +1,83 @@
 import type { Column, Field, Filter, Resource, Row, Table, TableView, Value } from '../types.js'
 
-// Stored tables as the bundle holds them: datapackage.json names the tables and
-// describes their columns. Pure: rows in, view descriptors out.
+// Stored tables as the bundle holds them: schema.sql names the tables and describes their
+// columns. Pure: rows in, view descriptors out.
 
 // A column with at most this many distinct values filters by a value list, others by text.
 const LIST_FILTER_LIMIT = 40
 
-function isRecord (value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
+/** One CSV column of a table schema.sql declares: its description, the comment ending its first
+ * line, and whether it is NOT NULL. */
+export interface SqlColumn { name: string; description: string; required: boolean }
+
+/** One table schema.sql declares: the comment lines right above its CREATE TABLE, its CSV columns
+ * in order, generated columns left out, and its primary key. */
+export interface SqlTable { name: string; description: string; columns: SqlColumn[]; primaryKey: string[] }
+
+/** A name as SQL writes it, quoted or not. */
+function unquoted (name: string): string {
+  return name.replace(/^"(.*)"$/, '$1')
 }
 
-function described (value: unknown): string {
-  return typeof value === 'string' ? value : ''
+/** A line's SQL and its trailing `--` comment. */
+function splitComment (line: string): { code: string; comment: string } {
+  const at = line.indexOf('--')
+  return at === -1 ? { code: line, comment: '' } : { code: line.slice(0, at), comment: line.slice(at + 2).trim() }
 }
 
-function named (value: unknown, what: string): string {
-  if (!isRecord(value) || typeof value.name !== 'string') throw new Error(`datapackage.json has ${what} without a name`)
-  return value.name
-}
+const CREATE = /^CREATE TABLE\s+("?\w+"?)\s*\($/
+const COLUMN = /^\s*("\w+"|\w+)\s+(TEXT|INTEGER|REAL|BLOB|ANY)\b/i
+const PRIMARY_KEY = /^\s*PRIMARY KEY\s*\(([^)]*)\)/
 
-/** A Table Schema key's columns: one name, or a list of names. */
-function keyColumns (value: unknown): string[] {
-  if (typeof value === 'string') return [value]
-  return Array.isArray(value) ? value.filter((column): column is string => typeof column === 'string') : []
-}
-
-/** Each column's key mark from a schema: `[PK]` for a one-column primary key, `[K]` for a column
- * of a primary key of several, `[FK]` for a column of a foreign key; none for other columns. */
-export function keyMarks (schema: Record<string, unknown>): Map<string, string> {
-  const primary = keyColumns(schema.primaryKey)
-  const foreign = new Set((Array.isArray(schema.foreignKeys) ? schema.foreignKeys : [])
-    .flatMap((key: unknown) => isRecord(key) ? keyColumns(key.fields) : []))
-  const marks = new Map<string, string>()
-  for (const column of new Set([...primary, ...foreign])) {
-    const parts = [
-      ...(primary.includes(column) ? [primary.length === 1 ? '[PK]' : '[K]'] : []),
-      ...(foreign.has(column) ? ['[FK]'] : [])
-    ]
-    marks.set(column, parts.join(' '))
+/** The tables schema.sql declares, in its order. A line that starts with a name and a type starts a
+ * column; a generated column is no CSV column. */
+export function parseSchemaSql (sql: string): SqlTable[] {
+  const tables: SqlTable[] = []
+  const lines = sql.split('\n')
+  for (const [at, line] of lines.entries()) {
+    const created = CREATE.exec(line.trim())
+    if (created === null) continue
+    const above: string[] = []
+    for (let back = at - 1; back >= 0 && (lines[back] ?? '').startsWith('--'); back -= 1) above.unshift(splitComment(lines[back] ?? '').comment)
+    const table: SqlTable = { name: unquoted(created[1] ?? ''), description: above.join(' '), columns: [], primaryKey: [] }
+    for (const body of lines.slice(at + 1)) {
+      if (body.startsWith(')')) break
+      const { code, comment } = splitComment(body)
+      const key = PRIMARY_KEY.exec(code)
+      if (key !== null) {
+        table.primaryKey = (key[1] ?? '').split(',').map(name => unquoted(name.trim()))
+        continue
+      }
+      const column = COLUMN.exec(code)
+      if (column === null || /\bGENERATED\b/i.test(code)) continue
+      const name = unquoted(column[1] ?? '')
+      table.columns.push({ name, description: comment, required: /\bNOT NULL\b/i.test(code) })
+      if (/\bPRIMARY KEY\b/i.test(code)) table.primaryKey = [name]
+    }
+    tables.push(table)
   }
-  return marks
+  if (tables.length === 0) throw new Error('schema.sql declares no tables')
+  return tables
 }
 
-/** The stored tables datapackage.json declares, in its order, with each column's description and
- * key mark. */
-export function parseResources (datapackage: unknown): Resource[] {
-  const resources = isRecord(datapackage) ? datapackage.resources : undefined
-  if (!Array.isArray(resources)) throw new Error('datapackage.json lists no resources')
-  return resources.map((resource: unknown) => {
-    const name = named(resource, 'a resource')
-    const record = resource as Record<string, unknown>
-    if (typeof record.path !== 'string') throw new Error(`datapackage.json resource ${name} has no path`)
-    const schema = isRecord(record.schema) ? record.schema : {}
-    const fields = schema.fields
-    if (!Array.isArray(fields)) throw new Error(`datapackage.json resource ${name} has no schema fields`)
-    const marks = keyMarks(schema)
+/** Each primary-key column's mark: `[PK]` for a one-column primary key, `[K]` for a column of a
+ * primary key of several; none for other columns. */
+export function keyMarks (primaryKey: string[]): Map<string, string> {
+  return new Map(primaryKey.map(column => [column, primaryKey.length === 1 ? '[PK]' : '[K]']))
+}
+
+/** The stored tables schema.sql declares, in its order, each a CSV file of its name, with each
+ * column's description and key mark. */
+export function parseResources (sql: string): Resource[] {
+  return parseSchemaSql(sql).map(({ name, description, columns, primaryKey }) => {
+    const marks = keyMarks(primaryKey)
     return {
       name,
-      path: record.path,
-      description: described(record.description),
-      fields: fields.map((field: unknown) => {
-        const column = named(field, `a field of ${name}`)
-        const mark = marks.get(column)
-        return {
-          name: column,
-          description: described((field as Record<string, unknown>).description),
-          ...(mark === undefined ? {} : { mark })
-        }
+      path: `${name}.csv`,
+      description,
+      fields: columns.map(column => {
+        const mark = marks.get(column.name)
+        return { name: column.name, description: column.description, ...(mark === undefined ? {} : { mark }) }
       })
     }
   })
@@ -88,8 +99,8 @@ export function levelsOf (rows: Row[]): string[] {
   return named.sort((one, other) => rank(one) - rank(other))
 }
 
-/** A row's level and slot: its own `level` and `slot` columns, or for a catalog.csv or terms.csv
- * row the two halves of its location, `<level>/<slot>`. */
+/** A row's level and slot: its own `level` and `slot` columns, or for a fields.csv or
+ * key_locations.csv row the two halves of its location, `<level>/<slot>`. */
 function placeOf (row: Row): { level: string; location: string } {
   if ('level' in row) return { level: cellText(row.level), location: cellText(row.slot) }
   const [level = '', location = ''] = cellText(row.location).split('/')
