@@ -108,3 +108,39 @@ def test_stage_runs_every_site_run_even_when_one_fails(monkeypatch: pytest.Monke
         cli.stage()
 
     assert sum(call[:2] == ["corpus", "run"] for call in calls) == len(cli.SITE_RUNS)
+
+
+def test_publish_replaces_each_viewer_bundle_and_adds_its_other_files(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The bundle folders are synchronised with deletion, the rest of the site without."""
+    monkeypatch.setenv("STUDIO_HOST", "user@docker-host")
+    monkeypatch.setenv("STUDIO_HOST_ROOT", "/srv/studio")
+    calls: list[list[str]] = []
+
+    def run(command: list[str]) -> None:
+        calls.append(command)
+        if command[1:2] == ["publish"]:
+            site = Path(command[2])
+            (site / "data").mkdir(parents=True)
+            if command[0] == "catalog":
+                (site / "results").mkdir()
+
+    monkeypatch.setattr(cli, "_run", run)
+
+    cli.publish()
+
+    scratch = str(Path(calls[1][2]).parent)
+    commands = [[part.replace(scratch, "<tmp>") for part in call] for call in calls]
+    host = "user@docker-host:/srv/studio"
+    assert commands == [
+        ["ssh", "user@docker-host", "mkdir -p /srv/studio/catalog /srv/studio/rules"],
+        ["catalog", "publish", "<tmp>/catalog"],
+        ["rsync", "-a", "--delete", "<tmp>/catalog/data/", f"{host}/catalog/data/"],
+        ["rsync", "-a", "--delete", "<tmp>/catalog/results/", f"{host}/catalog/results/"],
+        ["rsync", "-a", "<tmp>/catalog/", f"{host}/catalog/"],
+        ["rules", "publish", "<tmp>/rules"],
+        ["rsync", "-a", "--delete", "<tmp>/rules/data/", f"{host}/rules/data/"],
+        ["rsync", "-a", "<tmp>/rules/", f"{host}/rules/"],
+        ["ssh", "user@docker-host", "chmod -R u=rwX,go=rX /srv/studio/catalog /srv/studio/rules"],
+    ]

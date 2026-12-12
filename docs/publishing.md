@@ -18,7 +18,7 @@ Preview the site locally at `http://127.0.0.1:8000/`. To publish runs from anoth
 
 Enable directory listings so Parquet results and folder inputs can be browsed. Serve JSON as `application/json` and text files as `text/plain` for inline display. Serve binary results such as H5AD, H5MU, and DuckDB as downloads.
 
-`uv run catalog publish SITE` and `uv run rules publish SITE` each copy the corresponding viewer and its bundle into a standalone site; the catalog site also gets the console's example results under `results/`. The fixture viewer is published by `studio-host`. Any viewer shows the links of an optional `site.json` beside its `index.html`, `{"links": [{"label": "…", "href": "…"}]}`, which the site may add.
+`uv run catalog publish SITE` and `uv run rules publish SITE` each copy the corresponding viewer and its bundle into a standalone site; the catalog site also gets the console's example results under `results/`. The fixture viewer is published by `studio-host deploy`, the catalog and rules viewers to a Docker host by `studio-host publish` ([Run Studio on a Docker host](docker-host.md)). Any viewer shows the links of an optional `site.json` beside its `index.html`, `{"links": [{"label": "…", "href": "…"}]}`, which the site may add.
 
 ## FGCZ corpus viewer
 

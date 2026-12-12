@@ -6,7 +6,8 @@ workspace's layout: ``test_data_download/`` (the fixture store), ``apb_outputs/`
 ``corpuses/``, ``workflow_tables/``, ``viewer/``, ``fixture_viewer/`` and ``config/``. A file
 server serves ``viewer/``, ``fixture_viewer/``, ``apb_outputs/``, ``corpuses/`` and the store
 where they are written. Each deploy replaces both viewers, corpus files and workflow tables and
-removes the previous image, here and on the host.
+removes the previous image, here and on the host. ``publish`` writes the catalog and rules
+viewers, published here from this workspace's bundles, to ``catalog/`` and ``rules/``.
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Annotated
 
 from cyclopts import App, Parameter
@@ -65,6 +67,12 @@ SITE_RUNS: tuple[tuple[str, ...], ...] = (
 STAGE_CORES = "20"
 """Parallel Snakemake jobs per site run; all site runs run at once, and the host has the
 cores and memory for it."""
+
+SITES = ("catalog", "rules")
+"""The viewers ``publish`` copies to the host: each is published by the Studio command of its
+name and lands in the host folder of its name."""
+BUNDLE_FOLDERS = ("data", "results")
+"""The folders of a published viewer that hold its bundle; the host's copy is replaced."""
 
 app = App(name="studio-host", help="Build, deploy and run APB Studio on a Docker host.")
 
@@ -206,6 +214,36 @@ def install() -> None:
     logger.info(
         "Installed viewers, corpus files, workflow tables and settings in {}", CONTAINER_ROOT
     )
+
+
+@app.command
+def publish() -> None:
+    """Publish the catalog and rules viewers here and copy each to its folder on the host.
+
+    Each viewer is published from this workspace's bundles: apb-catalog's ``make bundle`` and
+    apb2's ``make rules-bundle``. On the host its bundle folders are replaced; its other files
+    are only added to, so a page a browser still holds finds the assets it names. The file
+    server reads the files as another user, so they are made readable for everyone.
+    """
+    host, root = _setting("STUDIO_HOST"), _setting("STUDIO_HOST_ROOT")
+    folders = [f"{root}/{name}" for name in SITES]
+    _run(_ssh(shlex.join(["mkdir", "-p", *folders])))
+    with TemporaryDirectory() as scratch:
+        for name, folder in zip(SITES, folders, strict=True):
+            site = Path(scratch) / name
+            _run([name, "publish", str(site)])
+            for bundle in BUNDLE_FOLDERS:
+                if (site / bundle).is_dir():
+                    _run([
+                        "rsync",
+                        "-a",
+                        "--delete",
+                        f"{site / bundle}/",
+                        f"{host}:{folder}/{bundle}/",
+                    ])
+            _run(["rsync", "-a", f"{site}/", f"{host}:{folder}/"])
+    _run(_ssh(shlex.join(["chmod", "-R", "u=rwX,go=rX", *folders])))
+    logger.info("Published the catalog and rules viewers to {}:{}", host, root)
 
 
 def main() -> None:

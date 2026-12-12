@@ -51,6 +51,17 @@ uv run studio-host exec fixture download routine
 uv run studio-host exec corpus configure
 ```
 
+## 4. Publish the catalog and rules viewers
+
+```bash
+uv run studio-host publish
+```
+
+- Runs `catalog publish` and `rules publish` here, on the bundles of your workspace: build them first with `make bundle` in apb-catalog and `make rules-bundle` in apb2
+- Copies each viewer into `catalog/` and `rules/` of `STUDIO_HOST_ROOT`: the bundle folders (`data/`, the catalog's `results/`) are replaced, the viewer's assets only added to, so a page a browser still holds keeps working
+- Makes the files readable for everyone, so a file server running as another user reads them
+- Not part of `deploy`: the viewers change with the catalog and the rules, not with the image
+
 ## The host folder
 
 `STUDIO_HOST_ROOT` holds everything, in the workspace's layout. To publish, serve its folders with directory listings, in the layout of [Publish viewers and runs](publishing.md):
@@ -63,6 +74,8 @@ uv run studio-host exec corpus configure
 | `fixture_viewer/` | Fixture viewer, with `proteobench.toml` and `zenodo.toml` in its `config/` | `/fixture-viewer/` |
 | `corpuses/` | Copied from the image at deploy | `/fixture-viewer/config/corpuses/` |
 | `workflow_tables/` | Copied from the image at deploy | not served |
+| `catalog/` | Catalog viewer and its bundle, from `publish` | its own site, `apb-catalog/` beside `apb-rules/` |
+| `rules/` | Rules viewer and its bundle, from `publish` | its own site, `apb-rules/`; reads its version labels from `../apb-catalog/data/` |
 | `config/` | Studio settings for the container | not served |
 
 Hide `.snakemake` and `run.lock` under `/data/`; they are scheduler state. The fixture viewer reads the same store as `/fixtures/`, under its own `data/`. It shows the links of an optional `/fixture-viewer/site.json`, `{"links": [{"label": "Corpus viewer", "href": "../"}]}`, which the file server may add to point back into its site.
