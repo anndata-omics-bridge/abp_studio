@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { parsedViewLink, viewLinkUrl } from '../../viewer/src/corpus/view-link.ts'
+import { parsedViewLink as parsedCatalogViewLink, viewLinkUrl as catalogViewLinkUrl } from '../../viewer/src/catalog/view-link.ts'
 
 const view = {
   run: 'corpus/routine/convert/hdf5',
@@ -31,4 +32,17 @@ test('a link carries only the fields its tab uses and round-trips', () => {
 test('a fragment without a run is not a shared view', () => {
   assert.equal(parsedViewLink(''), null)
   assert.equal(parsedViewLink('#tab=files'), null)
+})
+
+test('a catalog link carries the tab and the filters it shows, and round-trips', () => {
+  const view = { tab: 'meanings', set: 'alphapepttools', level: 'peptidoform_ion', location: '' }
+  const link = catalogViewLinkUrl('https://site.example/apb-catalog/?bundle=data#old=1', view)
+  assert.equal(link, 'https://site.example/apb-catalog/?bundle=data#tab=meanings&set=alphapepttools&level=peptidoform_ion')
+  assert.deepEqual(parsedCatalogViewLink(new URL(link).hash), view)
+  assert.equal(parsedCatalogViewLink(new URL(catalogViewLinkUrl('http://host/', { tab: 'table:fields', set: '', level: '', location: '' })).hash).tab, 'table:fields')
+})
+
+test('a catalog fragment without a tab is not a shared view', () => {
+  assert.equal(parsedCatalogViewLink(''), null)
+  assert.equal(parsedCatalogViewLink('#set=apb'), null)
 })

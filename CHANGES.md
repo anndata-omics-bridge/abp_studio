@@ -1,5 +1,6 @@
 # Changes
 
+- 2026-12-12: The catalog viewer's address follows the view: the fragment names the tab, set, level and slot shown (`#tab=meanings&set=alphapepttools`), so **Share view**, a reload or a copied address reopens it, as in the corpus viewer
 - 2026-12-12: `studio-host publish` publishes the catalog and rules viewers and copies them to `catalog/` and `rules/` of the Docker host's folder: bundle folders replaced, assets only added to, files made readable for the file server. The fgcz-r-035 staging scripts `staging_35.fish` and `staging_35_viewer.fish` are gone; the public site runs on the Docker host
 - 2026-12-10: The ProteoBridge apps review (TODO `apb_studio/TODO_proteobridge_apps_review.md`) for the corpus, catalog and rules viewers:
   - **Every viewer:**

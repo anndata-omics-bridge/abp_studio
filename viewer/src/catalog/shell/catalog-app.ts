@@ -73,7 +73,9 @@ export class CatalogApp extends LitElement {
     set: { type: String },
     level: { type: String },
     location: { type: String },
-    links: { type: Array }
+    links: { type: Array },
+    shareLink: { type: String },
+    shareNote: { type: String }
   }
 
   tab = 'overview'
@@ -88,6 +90,8 @@ export class CatalogApp extends LitElement {
   location = ''
   /** Links the published site puts beside the viewer, such as back to its landing page. */
   links: SiteLink[] = []
+  shareLink = ''
+  shareNote = ''
 
   createRenderRoot (): this { return this }
 
@@ -120,6 +124,39 @@ export class CatalogApp extends LitElement {
     this.level = change.level ?? this.level
     this.location = change.location ?? this.location
     this.dispatchEvent(new CustomEvent('filter-change', { detail: change, bubbles: true }))
+  }
+
+  /** Open the tab and filters a shared link names; a name this bundle lacks keeps what is shown. */
+  applyView (view: { tab: string } & Filter): void {
+    if (this.sets.includes(view.set)) this.set = view.set
+    if (this.levels.includes(view.level)) this.level = view.level
+    if (this.locations.includes(view.location)) this.location = view.location
+    if (this.tabs.some(({ id }) => id === view.tab)) {
+      this.tab = view.tab
+      this.#last.set(this.group, view.tab)
+    }
+  }
+
+  /** Opening asks app.ts for a link to the current view; the field works where the clipboard does not. */
+  shareView (): TemplateResult {
+    return html`
+      <details class="share-view" @toggle=${(event: Event) => {
+        const details = event.currentTarget
+        if (details instanceof HTMLDetailsElement && details.open) {
+          this.dispatchEvent(new CustomEvent('share-view', { bubbles: true }))
+        }
+      }}>
+        <summary>Share view</summary>
+        <label class="share-select">Link to this view
+          <input id="share-link" type="text" readonly .value=${this.shareLink}
+            @focus=${(event: Event) => {
+              const input = event.currentTarget
+              if (input instanceof HTMLInputElement) input.select()
+            }}>
+          <span class="share-note">${this.shareNote}</span>
+        </label>
+      </details>
+    `
   }
 
   /** The set a tab shows: none, the chosen one, or for a one-set tab the first when every set is chosen. */
@@ -165,6 +202,7 @@ export class CatalogApp extends LitElement {
       <header class="masthead">
         <h1>apb-catalog</h1>
         <span class="status ${this.error ? 'error' : ''}">${this.error || this.status}</span>
+        ${this.shareView()}
       </header>
       <p class="lead">
         Which column holds which quantity, for each tool and version APB2 converts: apb-catalog maps each tool's columns to shared terms, in sets by topic such as abundance and confidence.

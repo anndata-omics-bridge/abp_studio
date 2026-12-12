@@ -14,6 +14,8 @@ import './shell/catalog-app.js'
 import '../shared/attribution.js'
 import { loadSiteLinks } from '../shared/site.js'
 import type { Filter, Resource, Row, Tab, Table, TableView } from './types.js'
+import { parsedViewLink, viewLinkUrl } from './view-link.js'
+import type { ViewLink } from './view-link.js'
 
 // Load the bundle once, through apb-catalog-ts. Every tab is a projection of what it
 // holds, mounted the first time it is shown and again when the set, level or location changes.
@@ -209,6 +211,12 @@ async function main (): Promise<void> {
     app.tabs = catalog.tabs
     // Open on the answer to "which column holds which quantity, for each tool and version".
     app.tab = 'meanings'
+    // A link's fragment names the tab and filters to open; syncAddress keeps it current as the reader moves.
+    const followLink = (): void => {
+      const view = parsedViewLink(window.location.hash)
+      if (view) app.applyView(view)
+    }
+    followLink()
     app.status = `bundle ${catalog.bundle.version} · ${catalog.sets.length} sets · ${catalog.resources.length} catalog tables`
     await app.updateComplete
     const report = (error: unknown): void => { app.error = String(error) }
@@ -247,6 +255,27 @@ async function main (): Promise<void> {
         }
       }, note)])
     }
+    const currentView = (): ViewLink => {
+      const tab = tabs.get(app.tab)
+      return { tab: app.tab, ...(tab ? app.filterFor(tab) : { set: '', level: '', location: '' }) }
+    }
+    const syncAddress = (): void => {
+      const address = viewLinkUrl(window.location.href, currentView())
+      if (address !== window.location.href) history.replaceState(null, '', address)
+    }
+    window.addEventListener('hashchange', () => {
+      followLink()
+      void app.updateComplete.then(render).then(syncAddress).catch(report)
+    })
+    app.addEventListener('share-view', () => {
+      const link = viewLinkUrl(window.location.href, currentView())
+      app.shareLink = link
+      app.shareNote = 'Select the link and copy it.'
+      if (window.isSecureContext && navigator.clipboard) {
+        navigator.clipboard.writeText(link).then(() => { app.shareNote = 'Copied to the clipboard.' }, () => {})
+      }
+      void app.updateComplete.then(() => app.querySelector<HTMLInputElement>('#share-link')?.select())
+    })
     window.addEventListener('beforeunload', event => { if (catalog.draft.edited) event.preventDefault() })
     const render = async (): Promise<void> => {
       const tab = app.tab
@@ -275,12 +304,15 @@ async function main (): Promise<void> {
       await show(app.hostFor(tab), catalog.views(tab, filter), select)
     }
     app.addEventListener('tab-change', () => {
+      syncAddress()
       void app.updateComplete.then(() => { window.requestAnimationFrame(() => { void render().catch(report) }) })
     })
     app.addEventListener('filter-change', () => {
+      syncAddress()
       void show(app.hostFor('software-detail'), []).then(render).catch(report)
     })
     await render()
+    syncAddress()
   } catch (error) {
     app.error = String(error)
     throw error
