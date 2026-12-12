@@ -88,7 +88,7 @@ wheels = [
 
 [[package]]
 name = "apb-catalog"
-version = "0.1.8"
+version = "0.1.9"
 source = { editable = "../apb-catalog" }
 dependencies = [
     { name = "anndata" },
