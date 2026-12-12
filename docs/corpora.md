@@ -1,6 +1,6 @@
 # Run and inspect corpora
 
-A corpus names the datasets to run. A workflow defines the ordered steps for each dataset. For a first conversion, follow [Install and first run](install.md#run-the-routine-corpus). Existing results are available in the [published corpus viewer](https://fgcz-ms.uzh.ch/public/apb-studio/).
+A corpus names the datasets to run. A workflow defines the ordered steps for each dataset. For a first conversion, follow [Install and first run](install.md#run-the-routine-corpus). Existing results are available in the [published corpus viewer](https://apps-dev.bfabric.org/proteobridge/apb-studio/).
 
 ## Choose inputs and a workflow
 

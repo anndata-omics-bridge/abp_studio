@@ -2,7 +2,7 @@
 
 APB Studio tests the AnnData Proteomics Bridge on real proteomics datasets from ProteoBench and Zenodo. Browse converted results, benchmark scores, and run diagnostics online, or download fixtures to run a workflow locally.
 
-- [Browse published runs at FGCZ](https://fgcz-ms.uzh.ch/public/apb-studio/)
+- [Browse published runs at FGCZ](https://apps-dev.bfabric.org/proteobridge/apb-studio/)
 - [Find datasets on Zenodo](https://anndata-omics-bridge.github.io/apb-studio/datasets/)
 - [Install and run Studio locally](https://anndata-omics-bridge.github.io/apb-studio/install/)
 

@@ -28,7 +28,7 @@ uv run corpus view
 
 Open `http://127.0.0.1:8766/` while `corpus view` is running. In **Runs**, choose the `routine` corpus and `convert` workflow. The `--no-force` flag lets Snakemake reuse current results. See the [corpus guide](corpora.md).
 
-For results you can open without an installation, see the [published runs at FGCZ](https://fgcz-ms.uzh.ch/public/apb-studio/).
+For results you can open without an installation, see the [published runs at FGCZ](https://apps-dev.bfabric.org/proteobridge/apb-studio/).
 
 ## Optional workflow tools
 

@@ -4,9 +4,9 @@ APB Studio runs the AnnData Proteomics Bridge on real proteomics datasets. The F
 
 ## Browse online
 
-- Inspect converted data, benchmark scores, and run diagnostics in the [Corpus viewer](https://fgcz-ms.uzh.ch/public/apb-studio/)
-- See how APB2 parses vendor tables in the [Rules viewer](https://fgcz-ms.uzh.ch/public/apb-rules/)
-- Find how result fields are named across software versions in the [Catalog viewer](https://fgcz-ms.uzh.ch/public/apb-catalog/)
+- Inspect converted data, benchmark scores, and run diagnostics in the [Corpus viewer](https://apps-dev.bfabric.org/proteobridge/apb-studio/)
+- See how APB2 parses vendor tables in the [Rules viewer](https://apps-dev.bfabric.org/proteobridge/apb-rules/)
+- Find how result fields are named across software versions in the [Catalog viewer](https://apps-dev.bfabric.org/proteobridge/apb-catalog/)
 - Open public records, including the mzTab and mzTab-M inventory, in [Zenodo datasets](datasets.md)
 
 ## Run locally

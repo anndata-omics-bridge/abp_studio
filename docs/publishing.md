@@ -20,10 +20,6 @@ Enable directory listings so Parquet results and folder inputs can be browsed. S
 
 `uv run catalog publish SITE` and `uv run rules publish SITE` each copy the corresponding viewer and its bundle into a standalone site; the catalog site also gets the console's example results under `results/`. The fixture viewer is published by `studio-host deploy`, the catalog and rules viewers to a Docker host by `studio-host publish` ([Run Studio on a Docker host](docker-host.md)). Any viewer shows the links of an optional `site.json` beside its `index.html`, `{"links": [{"label": "…", "href": "…"}]}`, which the site may add.
 
-## FGCZ corpus viewer
+## Public site
 
-For a full refresh, `caffeinate -dimsu fish scripts/staging_35.fish` runs the staging combinations from the Studio checkout, publishes them, and uploads the viewer, runs and fixtures. The script requires `apb_publish_output` and `apb_publish_site` to be absent. The upload replaces the previous site and sets file permissions for Apache. See the [full staging script](https://github.com/anndata-omics-bridge/apb-studio/blob/main/scripts/staging_35.fish).
-
-For a viewer update compatible with the existing run files, `fish scripts/staging_35_viewer.fish` rebuilds and replaces the viewer assets. See the [viewer staging script](https://github.com/anndata-omics-bridge/apb-studio/blob/main/scripts/staging_35_viewer.fish).
-
-After an upload, verify that the viewer opens a run and its linked files at the [public FGCZ site](https://fgcz-ms.uzh.ch/public/apb-studio/).
+The public site runs on a Docker host: `studio-host deploy` and `studio-host stage` write the corpus viewer, fixture viewer and runs, and `studio-host publish` the catalog and rules viewers, all into the host folder a file server serves ([Run Studio on a Docker host](docker-host.md)). After a deploy, verify that the viewer opens a run and its linked files at the [public site](https://apps-dev.bfabric.org/proteobridge/apb-studio/).
